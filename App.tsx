@@ -28,8 +28,13 @@ import {
   deleteLessonPlanFromHistory,
   clearAllLessonPlanHistory,
 } from './services/lessonPlanHistoryService';
-import { promptForNewApiKey } from './services/apiKeyHelper';
-import { trackPageView, trackInteraction } from './services/analyticsService';
+import {
+  trackPageView,
+  trackInteraction,
+  fetchGlobalStats,
+  STATS_UPDATED_EVENT,
+  type GlobalStats,
+} from './services/analyticsService';
 import FeedbackModal from './components/FeedbackModal';
 
 /* --------------------------- Header --------------------------- */
@@ -133,18 +138,6 @@ const Header: React.FC<{
             <span className="hidden sm:inline">Góp ý</span>
           </button>
 
-          {/* Nút Đổi API Key */}
-          <button
-            onClick={() => {
-              promptForNewApiKey('Cấu hình hoặc thay đổi Gemini API Key');
-            }}
-            className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-800 transition cursor-pointer text-xs sm:text-sm font-semibold flex items-center gap-1 border border-emerald-200 dark:border-slate-700"
-            title="Đổi hoặc cấu hình Gemini API Key riêng (tùy chọn)"
-          >
-            <span>🔑</span>
-            <span className="hidden md:inline">API Key</span>
-          </button>
-
           {/* Avatar link */}
           <a
             href="https://www.facebook.com/vhh0106/"
@@ -204,7 +197,7 @@ const UserGuideModal: React.FC<{ isOpen: boolean; onClose: () => void; onOpenFee
 
   const lessonPlanSteps = [
     { title: "1. Quy chuẩn Kế hoạch bài dạy", description: "Tiểu học chuẩn hóa theo Công văn 2345/BGDĐT-GDTH (Phụ lục 3); THCS/THPT theo Công văn 5512/BGDĐT-GDTrH." },
-    { title: "2. Tích hợp Năng Lực Số (TT 02/2025) & Giáo Dục AI (QĐ 2422)", description: "Tích hợp Thông tư 02/2025/TT-BGDĐT, Công văn 3456/BGDĐT-GDPT và Quyết định 2422/QĐ-BGDĐT ban hành Khung nội dung giáo dục Trí tuệ nhân tạo (AI) cho học sinh phổ thông với 4 mạch kiến thức (Tư duy lấy con người làm trung tâm, Đạo đức AI, Kỹ thuật & Ứng dụng, Thiết kế hệ thống AI) kèm mã định danh chuẩn hóa." },
+    { title: "2. Tích hợp Năng Lực Số (TT 02/2025 · CV 3456), ATM (CV 6206) & Giáo Dục AI (QĐ 2422 · CV 5588)", description: "Tích hợp Khung năng lực số (TT 02/2025, CV 3456) kèm 08 nhóm Giáo dục An toàn mạng toàn diện ATM1–ATM8 (CV 6206/BGDĐT-GDPT) và Khung nội dung giáo dục Trí tuệ nhân tạo (QĐ 2422 ngày 18/8/2026 & CV 5588) với 4 mạch kiến thức A–D cùng bộ mã định danh chuẩn xác theo từng khối lớp." },
     { title: "3. Lồng ghép Giáo dục Quốc phòng và An ninh (TT 08/2024/TT-BGDĐT)", description: "Quy định theo Điều 2, Điều 3, Điều 4 Thông tư số 08/2024/TT-BGDĐT ngày 15/05/2024 của Bộ GD&ĐT (có hiệu lực từ 01/07/2024): Lồng ghép tự nhiên, ngắn gọn vào Mục I.4 (Phẩm chất yêu nước & trách nhiệm), Mục II (Đồ dùng dạy học: tranh ảnh, bản đồ, video tư liệu) và Mục III (Bảng hoạt động dạy học của GV & HS) với chủ đề chuẩn theo từng khối lớp (tình yêu Tổ quốc, hình ảnh người lính, chủ quyền biển đảo Hoàng Sa - Trường Sa, an toàn số)." },
     { title: "4. 4 Hoạt động dạy học chuẩn", description: "Soạn thảo chi tiết 4 hoạt động: Mở đầu/Khởi động, Hình thành kiến thức mới, Luyện tập/Thực hành, Vận dụng/Trải nghiệm (rõ mục tiêu, nội dung, sản phẩm, tổ chức thực hiện GV & HS)." },
     { title: "5. Trình soạn thảo Rich Text & Xuất Slide / Word", description: "Tích hợp sẵn Trình soạn thảo trực quan (Rich Text Editor) cho phép thầy/cô chỉnh sửa, định dạng lại giáo án, thêm bảng hoạt động trước khi xuất Word (.docx), In hoặc chuyển hóa thành Slide bài giảng PowerPoint." }
@@ -364,7 +357,7 @@ const Footer: React.FC<{ visits: number; clicks: number; onOpenFeedback: () => v
     <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-full text-slate-700 dark:text-slate-300 font-medium text-xs sm:text-sm shadow-2xs">
       <span className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-400 font-semibold">
         <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        Trực tuyến toàn quốc (GitHub Pages)
+        Trực tuyến toàn quốc
       </span>
       <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
       <span>👁️ <strong>{visits > 0 ? visits.toLocaleString('vi-VN') : '---'}</strong> lượt truy cập</span>
@@ -380,12 +373,14 @@ const LoadingIndicator: React.FC<{
   isLessonPlan?: boolean;
   isQpanEnabled?: boolean;
   isNlsEnabled?: boolean;
+  isAtmEnabled?: boolean;
   isAiEnabled?: boolean;
 }> = ({
   onCancel,
   isLessonPlan,
   isQpanEnabled = false,
   isNlsEnabled = false,
+  isAtmEnabled = false,
   isAiEnabled = false,
 }) => {
   const steps = isLessonPlan
@@ -393,10 +388,16 @@ const LoadingIndicator: React.FC<{
         { text: 'Đang gửi thông tin bài dạy đến AI...', duration: 1500, progress: 10 },
         { text: 'AI đang phân tích mục tiêu & yêu cầu cần đạt...', duration: 5000, progress: 28 },
         isNlsEnabled
-          ? { text: 'Đang chuẩn hóa bộ mã Năng lực số (TT 02/2025/TT-BGDĐT)...', duration: 4500, progress: 45 }
+          ? {
+              text: isAtmEnabled
+                ? 'Đang chuẩn hóa mã Năng lực số (TT 02 · CV 3456) & An toàn mạng ATM (CV 6206)...'
+                : 'Đang chuẩn hóa bộ mã Năng lực số (TT 02/2025 & CV 3456)...',
+              duration: 4500,
+              progress: 45,
+            }
           : { text: 'Đang thiết lập năng lực chung & năng lực đặc thù...', duration: 4500, progress: 45 },
         isAiEnabled
-          ? { text: 'Đang tích hợp Giáo dục Trí tuệ nhân tạo (QĐ 2422/QĐ-BGDĐT)...', duration: 4500, progress: 62 }
+          ? { text: 'Đang tích hợp Giáo dục Trí tuệ nhân tạo (QĐ 2422 & CV 5588)...', duration: 4500, progress: 62 }
           : { text: 'Đang thiết kế tiến trình sư phạm...', duration: 4500, progress: 62 },
         isQpanEnabled
           ? { text: 'Đang lồng ghép GDQP&AN theo Thông tư số 08/2024/TT-BGDĐT...', duration: 5000, progress: 78 }
@@ -481,20 +482,13 @@ const LoadingIndicator: React.FC<{
 
 /* ------------------------- Error Message ------------------------- */
 const ErrorMessage: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => {
-  const isLeaked =
-    message.toLowerCase().includes("leaked") ||
-    message.toLowerCase().includes("use another api key") ||
-    message.toLowerCase().includes("permission_denied");
-
   const isJsonOrHtmlSyntax =
     message.toLowerCase().includes("unexpected token") ||
     message.toLowerCase().includes("<!doctype") ||
     message.toLowerCase().includes("not valid json") ||
     message.toLowerCase().includes("json.parse");
 
-  const displayMessage = isLeaked
-    ? 'Khóa API này đã bị Google vô hiệu hóa vì lý do bảo mật (bị lộ lên GitHub công khai - Leaked API Key). Vui lòng tạo một khóa API mới hoàn toàn miễn phí tại Google AI Studio và bấm nút "🔑 Đổi API Key" bên cạnh để tiếp tục.'
-    : isJsonOrHtmlSyntax
+  const displayMessage = isJsonOrHtmlSyntax
     ? 'Hệ thống AI hoặc máy chủ phản hồi định dạng không hợp lệ do đang chịu tải cao (High Demand). Vui lòng bấm nút "Thử lại ngay" để kết nối lại!'
     : message.startsWith("{") && message.includes("message")
     ? (() => {
@@ -507,13 +501,6 @@ const ErrorMessage: React.FC<{ message: string; onRetry?: () => void }> = ({ mes
       })()
     : message;
 
-  const handleChangeKeyAndRetry = () => {
-    const newKey = promptForNewApiKey("Khóa API hiện tại đã bị Google vô hiệu hóa vì bị lộ công khai.");
-    if (newKey && onRetry) {
-      onRetry();
-    }
-  };
-
   return (
     <div className="p-5 sm:p-6 bg-red-50/90 dark:bg-slate-900 border border-red-200 dark:border-red-900/60 border-l-4 border-l-red-500 text-red-900 dark:text-red-200 rounded-xl shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors">
       <div className="flex items-start gap-3 sm:gap-4 min-w-0">
@@ -524,28 +511,14 @@ const ErrorMessage: React.FC<{ message: string; onRetry?: () => void }> = ({ mes
         </div>
         <div className="min-w-0">
           <p className="font-bold text-base sm:text-lg text-red-800 dark:text-red-300">
-            {isLeaked ? "⚠️ Khóa API bị Google thu hồi (Leaked API Key)" : "Thông báo từ hệ thống AI"}
+            Thông báo từ hệ thống AI
           </p>
           <p className="mt-1 text-sm sm:text-base break-words text-slate-700 dark:text-slate-300 leading-relaxed">
             {displayMessage}
           </p>
-          {isLeaked && (
-            <p className="mt-2 text-xs text-red-700 dark:text-red-400 font-semibold">
-              👉 Thầy/cô chỉ cần bấm nút <strong>"🔑 Đổi API Key"</strong> để dán key mới và tiếp tục ngay lập tức!
-            </p>
-          )}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 shrink-0">
-        {isLeaked && (
-          <button
-            onClick={handleChangeKeyAndRetry}
-            className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-4 py-2.5 rounded-lg shadow-sm transition active:scale-95"
-          >
-            <span>🔑</span>
-            <span>Đổi API Key</span>
-          </button>
-        )}
         {onRetry && (
           <button
             onClick={onRetry}
@@ -605,6 +578,8 @@ const App: React.FC = () => {
     digitalDomains: [
       'Miền 1: Khai thác dữ liệu và thông tin'
     ],
+    integrateAtm: false,
+    atmGroups: [],
     integrateAi2422: false,
     aiStrands: [],
     suggestedAiTools: [],
@@ -659,15 +634,40 @@ const App: React.FC = () => {
   const isCancelledRef = useRef(false);
 
   useEffect(() => {
-    // Đồng bộ thống kê lượt truy cập & lượt tạo toàn cầu cho GitHub Pages
+    // Đồng bộ thống kê lượt truy cập & lượt tạo thành công từ máy chủ
     trackPageView().then(({ visits, interactions }) => {
       setPageVisits(visits);
       setGenerationClicks(interactions);
     });
 
+    const handleStatsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<GlobalStats>).detail;
+      if (detail) {
+        setPageVisits(detail.visits);
+        setGenerationClicks(detail.interactions);
+      }
+    };
+
+    const handleWindowFocus = () => {
+      fetchGlobalStats().then(({ visits, interactions }) => {
+        setPageVisits(visits);
+        setGenerationClicks(interactions);
+      });
+    };
+
+    window.addEventListener(STATS_UPDATED_EVENT, handleStatsUpdated);
+    window.addEventListener('focus', handleWindowFocus);
+    const pollInterval = window.setInterval(handleWindowFocus, 60000);
+
     // Load histories
     setSavedExams(getSavedExams());
     setSavedLessonPlans(getSavedLessonPlans());
+
+    return () => {
+      window.removeEventListener(STATS_UPDATED_EVENT, handleStatsUpdated);
+      window.removeEventListener('focus', handleWindowFocus);
+      window.clearInterval(pollInterval);
+    };
   }, []);
 
   // Auto-dismiss toast
@@ -688,8 +688,6 @@ const App: React.FC = () => {
   };
 
   const handleStartExamGeneration = async (data: ExamFormData) => {
-    trackInteraction().then((count) => setGenerationClicks(count));
-
     setIsLoading(true);
     setError(null);
     setExamResult(null);
@@ -790,6 +788,7 @@ const App: React.FC = () => {
       };
 
       setExamResult(finalResult);
+      trackInteraction().then((count) => setGenerationClicks(count));
 
       const savedItem = saveExamToHistory(data, finalResult);
       setSavedExams(getSavedExams());
@@ -839,8 +838,6 @@ const App: React.FC = () => {
 
   /* ---------- LESSON PLAN HANDLERS ---------- */
   const handleStartLessonPlanGeneration = async (data: LessonPlanFormData) => {
-    trackInteraction().then((count) => setGenerationClicks(count));
-
     setIsLessonPlanLoading(true);
     setLessonPlanError(null);
     setLessonPlanResult(null);
@@ -851,6 +848,7 @@ const App: React.FC = () => {
       if (isCancelledRef.current) return;
 
       setLessonPlanResult(resultText);
+      trackInteraction().then((count) => setGenerationClicks(count));
 
       const savedItem = saveLessonPlanToHistory(data, resultText);
       setSavedLessonPlans(getSavedLessonPlans());
@@ -1067,6 +1065,14 @@ const App: React.FC = () => {
                       Boolean(
                         (lessonPlanFormData.integrateNls ?? lessonPlanFormData.integrateDigitalCompetence) &&
                         (lessonPlanFormData.digitalDomains || []).length > 0
+                      )
+                    }
+                    isAtmEnabled={
+                      Boolean(
+                        (lessonPlanFormData.integrateNls ?? lessonPlanFormData.integrateDigitalCompetence) &&
+                        (lessonPlanFormData.digitalDomains || []).length > 0 &&
+                        lessonPlanFormData.integrateAtm &&
+                        (lessonPlanFormData.atmGroups || []).length > 0
                       )
                     }
                     isAiEnabled={

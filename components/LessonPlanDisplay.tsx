@@ -48,15 +48,19 @@ const convertLessonPlanToWordHtml = (content: string, formData: LessonPlanFormDa
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>')
       .replace(
-        /\[(NLS\s+[0-9a-zA-Z\.\-]+(?:\s*-\s*[^\]]+)?)\]/g,
+        /\[((?:\[(?:B|KK)\]ATM[1-8]\s*[–-]\s*\d+\.\d+\.(?:CB1|CB2|TC1|TC2|NC1)[a-d]?)|(?:(?:NLS\s+)?\d+\.\d+\.(?:CB1|CB2|TC1|TC2|NC1)[a-d]?\s*[–-]\s*ATM[1-8])|(?:ATM[1-8](?:\s*[–-]\s*[^\]]+)?))\]/g,
+        '<span style="background-color: #f0fdfa; color: #115e59; border: 1px solid #99f6e4; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 10.5pt;">[$1]</span>'
+      )
+      .replace(
+        /\[((?:NLS\s+)?\d+\.\d+(?:\.(?:CB1|CB2|TC1|TC2|NC1)[a-d]?)?(?:\s*[–-]\s*[^\]]+)?)\]/g,
         '<span style="background-color: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 10.5pt;">[$1]</span>'
       )
       .replace(
-        /\[((?:Mã|Code)\s+\d+\.[A-D]\d+(?:\.\d+)?(?:\s*-\s*[^\]]+)?)\]/g,
+        /\[((?:Mã|Code)\s+\d+\.[A-D]\d+\.(?:MR)?\d+(?:\s*[–-]\s*[^\]]+)?)\]/g,
         '<span style="background-color: #faf5ff; color: #581c87; border: 1px solid #e9d5ff; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 10.5pt;">[$1]</span>'
       )
       .replace(
-        /\[((?:Lồng ghép GDQP&AN|QPAN)[^\]]*)\]/g,
+        /\[((?:Lồng ghép GDQP&AN|QPAN|National Defense & Security Education)[^\]]*)\]/g,
         '<span style="background-color: #fff1f2; color: #881337; border: 1px solid #fecdd3; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 10.5pt;">[$1]</span>'
       )
       .replace(
@@ -192,18 +196,22 @@ const FormattedLessonPlanRenderer: React.FC<{ content: string }> = ({ content })
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>');
 
-    // 1. Tag brackets for NLS, AI, QPAN
+    // 1. Tag brackets for NLS + ATM, NLS, AI (QĐ 2422), QPAN
     formatted = formatted
       .replace(
-        /\[(NLS\s+[0-9a-zA-Z\.\-]+(?:\s*-\s*[^\]]+)?)\]/g,
+        /\[((?:\[(?:B|KK)\]ATM[1-8]\s*[–-]\s*\d+\.\d+\.(?:CB1|CB2|TC1|TC2|NC1)[a-d]?)|(?:(?:NLS\s+)?\d+\.\d+\.(?:CB1|CB2|TC1|TC2|NC1)[a-d]?\s*[–-]\s*ATM[1-8])|(?:ATM[1-8](?:\s*[–-]\s*[^\]]+)?))\]/g,
+        '<span class="inline-flex items-center gap-1 bg-teal-100 dark:bg-teal-950/70 text-teal-900 dark:text-teal-200 border border-teal-300 dark:border-teal-700 font-sans text-[11px] px-2 py-0.5 rounded-md font-bold shadow-2xs">$1</span>'
+      )
+      .replace(
+        /\[((?:NLS\s+)?\d+\.\d+(?:\.(?:CB1|CB2|TC1|TC2|NC1)[a-d]?)?(?:\s*[–-]\s*[^\]]+)?)\]/g,
         '<span class="inline-flex items-center gap-1 bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-sans text-[11px] px-2 py-0.5 rounded-md font-bold shadow-2xs">$1</span>'
       )
       .replace(
-        /\[((?:Mã|Code)\s+\d+\.[A-D]\d+(?:\.\d+)?(?:\s*-\s*[^\]]+)?)\]/g,
+        /\[((?:Mã|Code)\s+\d+\.[A-D]\d+\.(?:MR)?\d+(?:\s*[–-]\s*[^\]]+)?)\]/g,
         '<span class="inline-flex items-center gap-1 bg-purple-100 dark:bg-purple-950/70 text-purple-900 dark:text-purple-300 border border-purple-300 dark:border-purple-800 font-sans text-[11px] px-2 py-0.5 rounded-md font-bold shadow-2xs">$1</span>'
       )
       .replace(
-        /\[((?:Lồng ghép GDQP&AN|QPAN)[^\]]*)\]/g,
+        /\[((?:Lồng ghép GDQP&AN|QPAN|National Defense & Security Education)[^\]]*)\]/g,
         '<span class="inline-flex items-center gap-1 bg-rose-100 dark:bg-rose-950/70 text-rose-900 dark:text-rose-300 border border-rose-300 dark:border-rose-800 font-sans text-[11px] px-2 py-0.5 rounded-md font-bold shadow-2xs">$1</span>'
       );
 
@@ -214,11 +222,11 @@ const FormattedLessonPlanRenderer: React.FC<{ content: string }> = ({ content })
         '<span class="inline-block bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-mono text-[11px] px-1.5 py-0.5 rounded font-bold whitespace-nowrap">$1</span>'
       )
       .replace(
-        /(QĐ\s*2422(?:\/QĐ-BGDĐT)?(?::\s*Mã\s+[\d\.A-D\;\s]+)?)/g,
+        /(QĐ\s*2422(?:\/QĐ-BGDĐT)?(?::\s*Mã\s+[\d\.A-DMR\;\s]+)?)/g,
         '<span class="inline-block bg-indigo-100 dark:bg-indigo-950/70 text-indigo-900 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800 font-mono text-[11px] px-1.5 py-0.5 rounded font-bold whitespace-nowrap">$1</span>'
       )
       .replace(
-        /(?<![">])\b(Mã\s+\d+\.[A-D]\d+(?:\.\d+)?(?:;\s*\d+\.[A-D]\d+(?:\.\d+)?)*)\b(?![<"])/g,
+        /(?<![">])\b(Mã\s+\d+\.[A-D]\d+\.(?:MR)?\d+(?:;\s*\d+\.[A-D]\d+\.(?:MR)?\d+)*)\b(?![<"])/g,
         '<span class="inline-block bg-purple-100 dark:bg-purple-950/70 text-purple-900 dark:text-purple-300 border border-purple-300 dark:border-purple-800 font-mono text-[11px] px-1.5 py-0.5 rounded font-bold whitespace-nowrap">$1</span>'
       )
       .replace(
@@ -494,17 +502,22 @@ const LessonPlanDisplay: React.FC<LessonPlanDisplayProps> = ({
                 <span className="text-[10px] sm:text-xs text-indigo-700 dark:text-indigo-300 font-semibold bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded-md">
                   Kết nối tri thức
                 </span>
-                {formData.integrateDigitalCompetence && (formData.digitalDomains || []).length > 0 && (
+                {(formData.integrateNls ?? formData.integrateDigitalCompetence) && (formData.digitalDomains || []).length > 0 && (
                   <span className="text-[10px] sm:text-xs text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-md">
-                    NLS TT 02/2025
+                    NLS TT 02/2025 · CV 3456
                   </span>
                 )}
-                {formData.integrateDigitalCompetence && (formData.integrateAi2422 ?? true) && (
+                {(formData.integrateNls ?? formData.integrateDigitalCompetence) && (formData.digitalDomains || []).length > 0 && formData.integrateAtm && (formData.atmGroups || []).length > 0 && (
+                  <span className="text-[10px] sm:text-xs text-teal-700 dark:text-teal-300 font-semibold bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 px-2 py-0.5 rounded-md">
+                    ATM CV 6206 ({(formData.atmGroups || []).join(', ')})
+                  </span>
+                )}
+                {formData.integrateAi2422 && (formData.aiStrands || []).length > 0 && (
                   <span className="text-[10px] sm:text-xs text-purple-700 dark:text-purple-300 font-semibold bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800 px-2 py-0.5 rounded-md">
-                    AI QĐ 2422
+                    AI QĐ 2422 · CV 5588
                   </span>
                 )}
-                {formData.integrateDigitalCompetence && formData.integrateQpan08 !== false && (formData.qpanThemes || []).length > 0 && (
+                {formData.integrateQpan08 && (formData.qpanThemes || []).length > 0 && (
                   <span className="text-[10px] sm:text-xs text-rose-700 dark:text-rose-300 font-semibold bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-md">
                     GDQP-AN TT 08/2024
                   </span>
@@ -665,14 +678,18 @@ const LessonPlanDisplay: React.FC<LessonPlanDisplayProps> = ({
             </p>
             {(() => {
               const activeIntegrations: string[] = [];
-              if ((formData.integrateNls ?? formData.integrateDigitalCompetence) && formData.digitalDomains && formData.digitalDomains.length > 0) {
-                activeIntegrations.push('Khung năng lực số (TT 02/2025/TT-BGDĐT)');
+              const hasNls = Boolean((formData.integrateNls ?? formData.integrateDigitalCompetence) && formData.digitalDomains && formData.digitalDomains.length > 0);
+              if (hasNls) {
+                activeIntegrations.push('Khung năng lực số (TT 02/2025 & CV 3456)');
+              }
+              if (hasNls && formData.integrateAtm && formData.atmGroups && formData.atmGroups.length > 0) {
+                activeIntegrations.push(`An toàn mạng toàn diện (${formData.atmGroups.join(', ')} – CV 6206)`);
               }
               if (formData.integrateAi2422 && formData.aiStrands && formData.aiStrands.length > 0) {
-                activeIntegrations.push('Giáo dục AI (QĐ 2422/QĐ-BGDĐT)');
+                activeIntegrations.push('Giáo dục AI (QĐ 2422 & CV 5588)');
               }
               if (formData.integrateQpan08 && formData.qpanThemes && formData.qpanThemes.length > 0) {
-                activeIntegrations.push('Lồng ghép GDQP&AN (TT 08/2024/TT-BGDĐT)');
+                activeIntegrations.push('Lồng ghép GDQP&AN (TT 08/2024)');
               }
               if (activeIntegrations.length > 0) {
                 return (

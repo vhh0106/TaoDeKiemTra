@@ -158,12 +158,12 @@ export interface SavedExamItem {
 
 /* =========================================================
    TYPES DÀNH CHO: SOẠN KẾ HOẠCH BÀI DẠY (GIÁO ÁN)
-   Format chuẩn hóa theo mẫu văn bản người dùng cung cấp
+   Format chuẩn hóa theo mẫu văn bản thực tế (CV 2345 / CV 5512)
    Áp dụng Bộ sách Kết nối tri thức với cuộc sống
-   Tích hợp Khung năng lực số (TT 02/2025/TT-BGDĐT, CV 3456/BGDĐT-GDPT)
-   Tích hợp Khung nội dung giáo dục Trí tuệ nhân tạo AI (Quyết định số 2422/QĐ-BGDĐT)
-   Tích hợp Lồng ghép Giáo dục Quốc phòng và An ninh (Thông tư số 08/2024/TT-BGDĐT)
-   Kèm bộ mã chuẩn: NLS (VD: NLS 1.1.CB1a) & AI (VD: 4.A1.3; 4.C2.3)
+   - Tích hợp Khung năng lực số (TT 02/2025/TT-BGDĐT, CV 3456/BGDĐT-GDPT)
+     kèm Giáo dục An toàn mạng toàn diện (CV 6206/BGDĐT-GDPT: ATM1–ATM8)
+   - Tích hợp Khung nội dung giáo dục Trí tuệ nhân tạo AI (QĐ 2422/QĐ-BGDĐT, CV 5588/BGDĐT-GDPT)
+   - Tích hợp Lồng ghép Giáo dục Quốc phòng và An ninh (TT 08/2024/TT-BGDĐT)
    ========================================================= */
 
 export interface LessonPlanFormData {
@@ -184,11 +184,13 @@ export interface LessonPlanFormData {
     approverName?: string; // Người ký duyệt (VD: Nguyễn Thị Pô Ly)
     knowledgeContent: string;
     integrateDigitalCompetence: boolean; // Tương thích ngược
-    integrateNls?: boolean; // Tích hợp Khung năng lực số (Thông tư 02/2025/TT-BGDĐT)
+    integrateNls?: boolean; // Tích hợp Khung năng lực số (Thông tư 02/2025/TT-BGDĐT & CV 3456/BGDĐT-GDPT)
     digitalDomains: string[]; // Các miền năng lực số từ TT 02/2025
-    integrateAi2422?: boolean; // Tích hợp Khung nội dung giáo dục Trí tuệ nhân tạo theo QĐ 2422/QĐ-BGDĐT
+    integrateAtm?: boolean; // Kèm theo Giáo dục An toàn mạng toàn diện (CV 6206/BGDĐT-GDPT: ATM1–ATM8)
+    atmGroups?: string[]; // Danh sách mã nhóm ATM đã chọn: ['ATM1', 'ATM2', ...]
+    integrateAi2422?: boolean; // Tích hợp Khung nội dung giáo dục Trí tuệ nhân tạo theo QĐ 2422/QĐ-BGDĐT & CV 5588
     aiStrands?: string[]; // 4 mạch kiến thức AI theo QĐ 2422 (Mạch A, Mạch B, Mạch C, Mạch D)
-    suggestedAiTools?: string[]; // Công cụ AI đề xuất (Canva Magic, AutoDraw, Teachable Machine, Gemini/ChatGPT Edu...)
+    suggestedAiTools?: string[]; // Công cụ AI đề xuất (tùy chọn)
     aiPedagogyFocus?: string; // Trọng tâm sư phạm AI (Đạo đức AI, kiểm chứng thông tin, con người làm chủ)
     integrateQpan08?: boolean; // Tích hợp GDQP&AN theo Thông tư số 08/2024/TT-BGDĐT
     qpanThemes?: string[]; // Chủ đề lồng ghép GDQP&AN theo TT 08

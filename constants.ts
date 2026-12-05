@@ -277,57 +277,273 @@ export const TEXTBOOKS_BY_SUBJECT: Record<string, string[]> = {
 };
 
 /* =====================================================================
-   CĂN CỨ THÔNG TƯ 02/2025/TT-BGDĐT & CÔNG VĂN 3456/BGDĐT-GDPT
-   KHUNG NĂNG LỰC SỐ (NLS) CHO HỌC SINH PHỔ THÔNG
+   CĂN CỨ THÔNG TƯ 02/2025/TT-BGDĐT (24/01/2025),
+   CÔNG VĂN 3456/BGDĐT-GDPT (27/6/2025) & CÔNG VĂN 6206/BGDĐT-GDPT (14/9/2026)
+   KHUNG NĂNG LỰC SỐ (NLS) & GIÁO DỤC AN TOÀN MẠNG TOÀN DIỆN (ATM1–ATM8)
    ===================================================================== */
 
-export const DIGITAL_COMPETENCE_DOMAINS = [
+export interface DigitalCompetenceDomain {
+    id: string;
+    domainNumber: number;
+    name: string;
+    componentRange: string;
+    components: { code: string; title: string; cb1Suffixes?: string[]; cb2Suffixes?: string[]; note?: string }[];
+    atmRefs: string[];
+    desc: string;
+}
+
+export const DIGITAL_COMPETENCE_DOMAINS: DigitalCompetenceDomain[] = [
     {
         id: "domain1",
+        domainNumber: 1,
         name: "Miền 1: Khai thác dữ liệu và thông tin",
-        desc: "Duyệt, tìm kiếm, đánh giá và quản lý dữ liệu, thông tin và nội dung số an toàn, đáng tin cậy."
+        componentRange: "1.1 – 1.3",
+        components: [
+            { code: "1.1", title: "Duyệt, tìm kiếm và lọc dữ liệu, thông tin và nội dung số", cb1Suffixes: ["a", "b", "c"], cb2Suffixes: ["a", "b", "c", "d"] },
+            { code: "1.2", title: "Đánh giá dữ liệu, thông tin và nội dung số", cb1Suffixes: ["a", "b"], cb2Suffixes: ["a", "b"] },
+            { code: "1.3", title: "Quản lí dữ liệu, thông tin và nội dung số", cb1Suffixes: ["a", "b"], cb2Suffixes: ["a", "b"] }
+        ],
+        atmRefs: ["ATM1"],
+        desc: "Duyệt, tìm kiếm, đánh giá và quản lí dữ liệu, thông tin và nội dung số an toàn, đáng tin cậy."
     },
     {
         id: "domain2",
+        domainNumber: 2,
         name: "Miền 2: Giao tiếp và hợp tác trong môi trường số",
-        desc: "Tương tác, chia sẻ tài nguyên, hợp tác số, tuân thủ quy tắc ứng xử trên mạng và quản lý danh tính số."
+        componentRange: "2.1 – 2.6",
+        components: [
+            { code: "2.1", title: "Tương tác thông qua công nghệ số", cb1Suffixes: ["a", "b"], cb2Suffixes: ["a", "b"] },
+            { code: "2.2", title: "Chia sẻ thông tin và nội dung thông qua công nghệ số", cb1Suffixes: ["a", "b"], cb2Suffixes: ["a", "b", "c"] },
+            { code: "2.3", title: "Sử dụng công nghệ số để thực hiện trách nhiệm công dân", cb1Suffixes: ["a", "b"], cb2Suffixes: ["a", "b"] },
+            { code: "2.4", title: "Hợp tác thông qua công nghệ số", cb1Suffixes: ["a"], cb2Suffixes: ["a"] },
+            { code: "2.5", title: "Quy tắc ứng xử trên mạng", cb1Suffixes: ["a", "b", "c"], cb2Suffixes: ["a", "b", "c"] },
+            { code: "2.6", title: "Quản lí danh tính số", cb1Suffixes: ["a", "b"], cb2Suffixes: ["a", "b"] }
+        ],
+        atmRefs: ["ATM2", "ATM3", "ATM8"],
+        desc: "Tương tác, chia sẻ tài nguyên, hợp tác số, thực hiện trách nhiệm công dân, quy tắc ứng xử trên mạng và quản lí danh tính số."
     },
     {
         id: "domain3",
+        domainNumber: 3,
         name: "Miền 3: Sáng tạo nội dung số",
-        desc: "Tạo lập, chỉnh sửa nội dung đa phương tiện, tích hợp kiến thức số, tôn trọng bản quyền số và lập trình cơ bản."
+        componentRange: "3.1 – 3.4",
+        components: [
+            { code: "3.1", title: "Phát triển nội dung số", cb1Suffixes: ["a"], cb2Suffixes: ["a"] },
+            { code: "3.2", title: "Tích hợp và tạo lập lại nội dung số", cb1Suffixes: ["a"], cb2Suffixes: ["a"] },
+            { code: "3.3", title: "Thực thi bản quyền và giấy phép", cb1Suffixes: ["a"], cb2Suffixes: ["a"] },
+            { code: "3.4", title: "Lập trình", cb1Suffixes: ["a"], cb2Suffixes: ["a"] }
+        ],
+        atmRefs: ["ATM6"],
+        desc: "Phát triển, chỉnh sửa, tích hợp nội dung số, thực thi bản quyền – giấy phép và lập trình cơ bản."
     },
     {
         id: "domain4",
+        domainNumber: 4,
         name: "Miền 4: An toàn số",
-        desc: "Bảo vệ thiết bị số, dữ liệu cá nhân, quyền riêng tư; giữ gìn sức khỏe thể chất, tinh thần và bảo vệ môi trường."
+        componentRange: "4.1 – 4.4",
+        components: [
+            { code: "4.1", title: "Bảo vệ thiết bị", cb1Suffixes: ["a", "b", "c"], cb2Suffixes: ["a", "b", "c"] },
+            { code: "4.2", title: "Bảo vệ dữ liệu cá nhân và quyền riêng tư", cb1Suffixes: ["a", "b", "c"], cb2Suffixes: ["a", "b", "c"] },
+            { code: "4.3", title: "Bảo vệ sức khỏe và an sinh số", cb1Suffixes: ["a", "b", "c"], cb2Suffixes: ["a", "b", "c"] },
+            { code: "4.4", title: "Bảo vệ môi trường", cb1Suffixes: ["a"], cb2Suffixes: ["a"] }
+        ],
+        atmRefs: ["ATM3", "ATM4", "ATM5", "ATM8"],
+        desc: "Bảo vệ thiết bị, dữ liệu cá nhân và quyền riêng tư; bảo vệ sức khỏe thể chất, tinh thần (an sinh số) và bảo vệ môi trường."
     },
     {
         id: "domain5",
+        domainNumber: 5,
         name: "Miền 5: Giải quyết vấn đề",
-        desc: "Xác định nhu cầu, khắc phục lỗi kỹ thuật, lựa chọn công cụ số phù hợp và sử dụng sáng tạo công nghệ số."
+        componentRange: "5.1 – 5.4",
+        components: [
+            { code: "5.1", title: "Giải quyết các vấn đề kĩ thuật", cb1Suffixes: ["a", "b"], cb2Suffixes: ["a", "b"] },
+            { code: "5.2", title: "Xác định nhu cầu và giải pháp công nghệ", cb1Suffixes: ["a", "b", "c"], cb2Suffixes: ["a", "b", "c"] },
+            { code: "5.3", title: "Sử dụng sáng tạo công nghệ số", cb1Suffixes: ["a", "b"], cb2Suffixes: ["a", "b"] },
+            { code: "5.4", title: "Xác định các vấn đề cần cải thiện về năng lực số", cb1Suffixes: ["a", "b"], cb2Suffixes: ["a", "b"] }
+        ],
+        atmRefs: ["ATM4", "ATM8"],
+        desc: "Giải quyết sự cố kĩ thuật, xác định nhu cầu – giải pháp công nghệ, sử dụng sáng tạo công nghệ số và tự hoàn thiện NLS."
     },
     {
         id: "domain6",
+        domainNumber: 6,
         name: "Miền 6: Ứng dụng Trí tuệ nhân tạo (AI)",
-        desc: "Hiểu biết nguyên lý AI/GenAI, sử dụng AI có trách nhiệm và đạo đức trong học tập, đánh giá phản biện công cụ AI."
+        componentRange: "6.1 – 6.3",
+        components: [
+            { code: "6.1", title: "Hiểu biết về trí tuệ nhân tạo (trong đó có GenAI)", cb1Suffixes: [], cb2Suffixes: ["a", "b"], note: "CV 3456: Chỉ áp dụng từ CB2 (Lớp 4–5) trở lên; Lớp 1–3 KHÔNG có mã 6.1.CB1" },
+            { code: "6.2", title: "Sử dụng trí tuệ nhân tạo có đạo đức và trách nhiệm", cb1Suffixes: ["a", "b", "c"], cb2Suffixes: ["a", "b", "c"] },
+            { code: "6.3", title: "Đánh giá các công cụ trí tuệ nhân tạo", cb1Suffixes: ["a", "b"], cb2Suffixes: ["a", "b"] }
+        ],
+        atmRefs: ["ATM7"],
+        desc: "Hiểu biết về AI (từ Lớp 4–5 trở lên), sử dụng AI có đạo đức – trách nhiệm và đánh giá công cụ AI an toàn."
     }
 ];
 
-export const DIGITAL_LEVEL_BY_GRADE: Record<string, string> = {
-    "Lớp 1": "Cơ bản 1 (Nhiệm vụ đơn giản, có sự hướng dẫn của giáo viên)",
-    "Lớp 2": "Cơ bản 1 (Nhiệm vụ đơn giản, có sự hướng dẫn của giáo viên)",
-    "Lớp 3": "Cơ bản 1 (Nhiệm vụ đơn giản, có sự hướng dẫn của giáo viên)",
-    "Lớp 4": "Cơ bản 2 (Nhiệm vụ đơn giản, tự chủ và có hướng dẫn khi cần thiết)",
-    "Lớp 5": "Cơ bản 2 (Nhiệm vụ đơn giản, tự chủ và có hướng dẫn khi cần thiết)",
-    "Lớp 6": "Trung cấp 1 (Nhiệm vụ xác định rõ ràng, thường xuyên; tự chủ hoàn toàn)",
-    "Lớp 7": "Trung cấp 1 (Nhiệm vụ xác định rõ ràng, thường xuyên; tự chủ hoàn toàn)",
-    "Lớp 8": "Trung cấp 2 (Nhiệm vụ rõ ràng, không thường xuyên; độc lập theo nhu cầu cá nhân)",
-    "Lớp 9": "Trung cấp 2 (Nhiệm vụ rõ ràng, không thường xuyên; độc lập theo nhu cầu cá nhân)",
-    "Lớp 10": "Nâng cao 1 (Nhiệm vụ và vấn đề đa dạng; có khả năng hướng dẫn người khác)",
-    "Lớp 11": "Nâng cao 1 (Nhiệm vụ và vấn đề đa dạng; có khả năng hướng dẫn người khác)",
-    "Lớp 12": "Nâng cao 1 (Nhiệm vụ và vấn đề đa dạng; có khả năng hướng dẫn người khác)"
+export const DIGITAL_LEVEL_CODE_BY_GRADE: Record<string, 'CB1' | 'CB2' | 'TC1' | 'TC2' | 'NC1'> = {
+    "Lớp 1": "CB1",
+    "Lớp 2": "CB1",
+    "Lớp 3": "CB1",
+    "Lớp 4": "CB2",
+    "Lớp 5": "CB2",
+    "Lớp 6": "TC1",
+    "Lớp 7": "TC1",
+    "Lớp 8": "TC2",
+    "Lớp 9": "TC2",
+    "Lớp 10": "NC1",
+    "Lớp 11": "NC1",
+    "Lớp 12": "NC1"
 };
+
+export const DIGITAL_LEVEL_BY_GRADE: Record<string, string> = {
+    "Lớp 1": "Bậc 1 – Cơ bản 1 (CB1: Nhiệm vụ đơn giản, có sự hướng dẫn của giáo viên)",
+    "Lớp 2": "Bậc 1 – Cơ bản 1 (CB1: Nhiệm vụ đơn giản, có sự hướng dẫn của giáo viên)",
+    "Lớp 3": "Bậc 1 – Cơ bản 1 (CB1: Nhiệm vụ đơn giản, có sự hướng dẫn của giáo viên)",
+    "Lớp 4": "Bậc 2 – Cơ bản 2 (CB2: Nhiệm vụ đơn giản/quen thuộc, tự chủ một phần và có hướng dẫn khi cần)",
+    "Lớp 5": "Bậc 2 – Cơ bản 2 (CB2: Nhiệm vụ đơn giản/quen thuộc, tự chủ một phần và có hướng dẫn khi cần)",
+    "Lớp 6": "Bậc 3 – Trung cấp 1 (TC1: Nhiệm vụ xác định rõ ràng, thường xuyên; tự chủ hoàn toàn)",
+    "Lớp 7": "Bậc 3 – Trung cấp 1 (TC1: Nhiệm vụ xác định rõ ràng, thường xuyên; tự chủ hoàn toàn)",
+    "Lớp 8": "Bậc 4 – Trung cấp 2 (TC2: Nhiệm vụ rõ ràng, không thường xuyên; độc lập theo nhu cầu cá nhân)",
+    "Lớp 9": "Bậc 4 – Trung cấp 2 (TC2: Nhiệm vụ rõ ràng, không thường xuyên; độc lập theo nhu cầu cá nhân)",
+    "Lớp 10": "Bậc 5 – Nâng cao 1 (NC1: Nhiệm vụ và vấn đề đa dạng; có khả năng hướng dẫn người khác)",
+    "Lớp 11": "Bậc 5 – Nâng cao 1 (NC1: Nhiệm vụ và vấn đề đa dạng; có khả năng hướng dẫn người khác)",
+    "Lớp 12": "Bậc 5 – Nâng cao 1 (NC1: Nhiệm vụ và vấn đề đa dạng; có khả năng hướng dẫn người khác)"
+};
+
+/* =====================================================================
+   CĂN CỨ CÔNG VĂN 6206/BGDĐT-GDPT (14/9/2026) & TÀI LIỆU TẬP HUẤN BỘ GDĐT
+   08 NHÓM NỘI DUNG GIÁO DỤC AN TOÀN MẠNG TOÀN DIỆN (ATM1–ATM8)
+   (Neo trực tiếp vào các chỉ báo Khung NLS TT 02/2025 & CV 3456)
+   ===================================================================== */
+
+export interface AtmGroupDefinition {
+    id: string;
+    code: string;
+    shortTitle: string;
+    title: string;
+    nlsAnchors: string[];
+    domainNumbers: number[];
+    informaticsLevel: 'B' | 'KK'; // [B] Bắt buộc | [KK] Khuyến khích (Môn Tin học Tiểu học)
+    desc: string;
+    cb1Focus: string;
+    cb2Focus: string;
+    secondaryFocus: string;
+    slogans: string[];
+}
+
+export const ATM_GROUPS_CV6206: AtmGroupDefinition[] = [
+    {
+        id: "ATM1",
+        code: "ATM1",
+        shortTitle: "Khai thác & nhận diện rủi ro thông tin",
+        title: "ATM1: Khai thác, đánh giá thông tin số và nhận diện rủi ro thông tin",
+        nlsAnchors: ["1.1", "1.2", "1.3"],
+        domainNumbers: [1],
+        informaticsLevel: "B",
+        desc: "Nhận diện nội dung phù hợp/không phù hợp, tin giả, liên kết lạ, chiêu dụ quà tặng và thói quen kiểm chứng nguồn tin.",
+        cb1Focus: "Phân biệt nội dung phù hợp/lạ trên màn hình; nhận diện quảng cáo, quà tặng lạ; không tự ý bấm hay chia sẻ khi chưa hỏi người lớn.",
+        cb2Focus: "Kiểm chứng nguồn thông tin (so chiếu SGK/GV), nhận biết tin giả/câu view/link lừa đảo; thực hành 4 bước DỪNG – NGHĨ – KIỂM TRA – KỂ NGƯỜI LỚN.",
+        secondaryFocus: "Đánh giá độ tin cậy nguồn tin, đối chiếu đa nguồn (kỹ thuật SIFT), nhận diện tin giả, lừa đảo trực tuyến và thao túng thông tin.",
+        slogans: ["Không biết chắc – Không chia sẻ", "DỪNG – KHÔNG CHIA SẺ – KỂ NGƯỜI LỚN", "DỪNG – NGHĨ – KIỂM TRA – KỂ NGƯỜI LỚN"]
+    },
+    {
+        id: "ATM2",
+        code: "ATM2",
+        shortTitle: "Giao tiếp, ứng xử & công dân số",
+        title: "ATM2: Giao tiếp, hợp tác, ứng xử và công dân số",
+        nlsAnchors: ["2.1", "2.2", "2.3", "2.4", "2.5"],
+        domainNumbers: [2],
+        informaticsLevel: "B",
+        desc: "Lời nói lịch sự, phòng tránh bắt nạt mạng, không trò chuyện/gặp gỡ người lạ qua mạng, xin phép trước khi đăng ảnh của bạn.",
+        cb1Focus: "Dùng lời nói lịch sự, thân thiện khi học trực tuyến; không trêu chọc bạn; xin phép trước khi chụp/đăng ảnh bạn; từ chối lời rủ rê từ người lạ.",
+        cb2Focus: "Nhận diện hành vi bắt nạt mạng, đóng vai 'nhân chứng tích cực' bảo vệ bạn; phòng tránh tiếp xúc/dụ dỗ trực tuyến; tôn trọng không gian chung.",
+        secondaryFocus: "Ứng xử văn minh trên mạng xã hội, phòng chống bạo lực/quấy rối mạng, nhận diện thao túng tâm lí và thực hiện trách nhiệm công dân số.",
+        slogans: ["Ảnh của bạn – Hỏi trước nhé", "Lời hay trên mạng – Bạn vui ngoài đời"]
+    },
+    {
+        id: "ATM3",
+        code: "ATM3",
+        shortTitle: "Danh tính số, dữ liệu cá nhân & riêng tư",
+        title: "ATM3: Quản lí danh tính số, dữ liệu cá nhân và quyền riêng tư",
+        nlsAnchors: ["2.6", "4.2"],
+        domainNumbers: [2, 4],
+        informaticsLevel: "B",
+        desc: "Phân biệt thông tin có thể chia sẻ và thông tin bí mật cá nhân (họ tên, địa chỉ, SĐT, trường lớp, ảnh riêng tư); nhận biết dấu vết số.",
+        cb1Focus: "Phân biệt thông tin 'có thể chia sẻ' và 'cần giữ bí mật' (tên đầy đủ, địa chỉ nhà, SĐT bố mẹ, tên trường/lớp, ảnh cá nhân); không tự ý khai báo.",
+        cb2Focus: "Hiểu về dấu vết số (mọi thứ đăng lên khó xóa hẳn); áp dụng 3 câu hỏi trước khi chia sẻ: 'Thật không? Tốt không? Cần không?'; bảo vệ dữ liệu bạn bè.",
+        secondaryFocus: "Thiết lập quyền riêng tư tài khoản, bảo vệ dữ liệu cá nhân theo Luật BVDLCN 91/2025/QH15, quản trị danh tính và dấu vết số.",
+        slogans: ["Thông tin riêng – Không tùy tiện đưa lên mạng", "Thật không? Tốt không? Cần không?"]
+    },
+    {
+        id: "ATM4",
+        code: "ATM4",
+        shortTitle: "An toàn thiết bị, tài khoản & ứng phó sự cố",
+        title: "ATM4: An toàn thiết bị, tài khoản và ứng phó sự cố",
+        nlsAnchors: ["4.1", "4.2", "5.1", "5.2"],
+        domainNumbers: [4, 5],
+        informaticsLevel: "B",
+        desc: "Bảo vệ mật khẩu, đăng xuất máy dùng chung, không cài ứng dụng/bấm link lạ và phản xạ ứng phó an toàn khi gặp sự cố.",
+        cb1Focus: "Không chạm/bấm vào cửa sổ lạ, quảng cáo bất ngờ; giữ gìn thiết bị học tập; phản xạ 'Tắt – Nói – Không chia sẻ' và báo ngay thầy cô/bố mẹ.",
+        cb2Focus: "Nguyên tắc tạo và giữ bí mật mật khẩu, đăng xuất máy tính dùng chung ở phòng tin; không tải tệp/ứng dụng lạ; phản xạ 'Dừng lại – Không tự xử lí – Báo người lớn'.",
+        secondaryFocus: "Xác thực đa yếu tố, mật khẩu mạnh, phòng chống mã độc/phishing, sao lưu dữ liệu và quy trình xử lí sự cố an toàn thông tin.",
+        slogans: ["Mật khẩu riêng – Không đưa ai", "Tắt – Nói – Không chia sẻ", "Dừng lại – Không tự xử lí – Báo người lớn"]
+    },
+    {
+        id: "ATM5",
+        code: "ATM5",
+        shortTitle: "Sức khỏe số, an sinh số & cân bằng đời sống",
+        title: "ATM5: Sức khỏe số, an sinh số và cân bằng đời sống số",
+        nlsAnchors: ["4.3", "4.4"],
+        domainNumbers: [4],
+        informaticsLevel: "B",
+        desc: "Tư thế ngồi, bảo vệ mắt (20–20–20), thời lượng dùng màn hình hợp lí, tránh lệ thuộc thiết bị và bảo vệ môi trường số.",
+        cb1Focus: "Ngồi đúng tư thế, giữ khoảng cách mắt với màn hình; nghỉ mắt sau khi xem màn hình; không dùng thiết bị trước giờ đi ngủ; vui chơi vận động ngoài trời.",
+        cb2Focus: "Thực hành quy tắc nghỉ mắt 20–20–20, tự lập thời gian biểu cân bằng học – chơi – màn hình; tiết kiệm điện và giữ gìn thiết bị chung / phân loại rác thải điện tử.",
+        secondaryFocus: "Quản lí thời gian trực tuyến lành mạnh, phòng tránh nghiện game/mạng xã hội, chăm sóc sức khỏe tinh thần và giảm rác thải điện tử.",
+        slogans: ["Quy tắc 20–20–20 bảo vệ đôi mắt", "Cân bằng màn hình – Vui khỏe mỗi ngày"]
+    },
+    {
+        id: "ATM6",
+        code: "ATM6",
+        shortTitle: "Sáng tạo nội dung số, bản quyền & trách nhiệm",
+        title: "ATM6: Sáng tạo nội dung số, bản quyền và trách nhiệm số",
+        nlsAnchors: ["3.1", "3.2", "3.3"],
+        domainNumbers: [3],
+        informaticsLevel: "B",
+        desc: "Phân biệt sản phẩm tự làm và tư liệu lấy từ mạng, ghi nguồn/tên tác giả, xin phép trước khi dùng sản phẩm của bạn và trung thực số.",
+        cb1Focus: "Tôn trọng tranh vẽ, bài viết của bạn; xin phép khi muốn dùng sản phẩm của người khác; phân biệt bài mình tự làm và hình lấy từ nguồn khác.",
+        cb2Focus: "Ghi rõ tên tác giả/nguồn khi sử dụng hình ảnh, thông tin số; chỉ dùng phần mềm có phép; nói rõ khi có hỗ trợ từ công cụ số/AI; không sao chép bài của bạn.",
+        secondaryFocus: "Tuân thủ bản quyền, giấy phép sử dụng (Creative Commons), trích dẫn nguồn chuẩn xác và đạo đức sáng tạo nội dung số.",
+        slogans: ["Dùng tư liệu – Ghi rõ nguồn", "Tôn trọng sáng tạo của bạn và tác giả"]
+    },
+    {
+        id: "ATM7",
+        code: "ATM7",
+        shortTitle: "Sử dụng AI an toàn khi học tập & sinh hoạt",
+        title: "ATM7: Sử dụng trí tuệ nhân tạo (AI) an toàn khi học tập và sinh hoạt",
+        nlsAnchors: ["6.1", "6.2", "6.3"],
+        domainNumbers: [6, 1],
+        informaticsLevel: "KK",
+        desc: "Thực hành 3 quy tắc vàng an toàn khi tiếp xúc AI: không đưa thông tin cá nhân, kiểm chứng thông tin AI, không để AI làm thay bài học.",
+        cb1Focus: "(Mức khuyến khích – GV minh họa trên thiết bị dùng chung, HS KHÔNG tự tạo tài khoản/dùng chatbot) Nhận biết nội dung máy tạo có thể sai, không đưa thông tin cá nhân, luôn hỏi người lớn.",
+        cb2Focus: "(Mức khuyến khích – có GV/cha mẹ giám sát) Thực hành 3 quy tắc vàng: (1) Không nhập thông tin cá nhân cho AI, (2) Kiểm chứng kết quả AI bằng SGK/GV, (3) Không để AI làm thay việc học.",
+        secondaryFocus: "Sử dụng AI an toàn dữ liệu, nhận diện ảo giác/thiên kiến và deepfake, minh bạch nguồn hỗ trợ AI và giữ trung thực học thuật.",
+        slogans: ["Không đưa thông tin cá nhân cho AI", "Kiểm chứng điều AI nói – Không để AI học thay"]
+    },
+    {
+        id: "ATM8",
+        code: "ATM8",
+        shortTitle: "Tìm kiếm hỗ trợ, phục hồi & cộng đồng số",
+        title: "ATM8: Tìm kiếm hỗ trợ, phục hồi và đóng góp cộng đồng số",
+        nlsAnchors: ["2.3", "4.3", "5.4"],
+        domainNumbers: [2, 4, 5],
+        informaticsLevel: "B",
+        desc: "Biết tìm kiếm sự trợ giúp từ người lớn tin cậy (cha mẹ, thầy cô, Tổng đài 111) khi gặp tình huống khó chịu/rủi ro trực tuyến và hỗ trợ bạn bè.",
+        cb1Focus: "Kể tên những người lớn tin cậy (bố mẹ, ông bà, thầy cô giáo); ghi nhớ: khi thấy hình ảnh/tin nhắn khiến mình sợ hãi hay khó chịu, dừng lại và kể ngay người lớn.",
+        cb2Focus: "Nhận diện kênh hỗ trợ (gia đình, GVCN, phòng tư vấn học đường, Tổng đài quốc gia bảo vệ trẻ em 111); biết báo người lớn giúp đỡ khi bạn gặp sự cố trực tuyến.",
+        secondaryFocus: "Chủ động ứng phó, lưu bằng chứng, tìm kiếm hỗ trợ pháp lí/tâm lí (Tổng đài 111, cơ quan chức năng) và lan tỏa môi trường mạng tích cực.",
+        slogans: ["Gặp chuyện khó chịu – Kể ngay người lớn tin cậy", "Tổng đài quốc gia bảo vệ trẻ em 111"]
+    }
+];
 
 export const PEDAGOGICAL_METHODS: string[] = [
     "Dạy học khám phá và giải quyết vấn đề",
@@ -340,14 +556,15 @@ export const PEDAGOGICAL_METHODS: string[] = [
 ];
 
 /* =====================================================================
-   CĂN CỨ QUYẾT ĐỊNH SỐ 2422/QĐ-BGDĐT CỦA BỘ GIÁO DỤC VÀ ĐÀO TẠO
+   CĂN CỨ QUYẾT ĐỊNH SỐ 2422/QĐ-BGDĐT (18/8/2026) &
+   CÔNG VĂN SỐ 5588/BGDĐT-GDPT (19/8/2026) CỦA BỘ GIÁO DỤC VÀ ĐÀO TẠO
    KHUNG NỘI DUNG GIÁO DỤC TRÍ TUỆ NHÂN TẠO (AI) CHO HỌC SINH PHỔ THÔNG
-   (Áp dụng 4 mạch kiến thức chính & 2 giai đoạn giáo dục)
+   (4 mạch nội dung A–D, 13 chủ đề A1–D2, bộ mã YCCĐ chính thức lớp 1–12)
    ===================================================================== */
 
 export interface AiEducationStrand {
     id: string;
-    codePrefix: string;
+    codePrefix: 'A' | 'B' | 'C' | 'D';
     name: string;
     title: string;
     desc: string;
@@ -355,112 +572,190 @@ export interface AiEducationStrand {
     sampleIndicators: Record<string, string>;
 }
 
+/**
+ * Bảng mã Yêu cầu cần đạt (YCCĐ) CHÍNH XÁC theo Phụ lục Quyết định 2422/QĐ-BGDĐT ngày 18/8/2026.
+ * Quy ước: [Lớp].[Mã chủ đề].[STT] (Cốt lõi) | [Lớp].[Mã chủ đề].MR[STT] (Mở rộng – không bắt buộc)
+ */
+export const AI_QDD2422_CODES_BY_GRADE: Record<string, Record<'A' | 'B' | 'C' | 'D', { core: string[]; extended: string[] }>> = {
+    "Lớp 1": {
+        A: { core: ["1.A1.1", "1.A1.2", "1.A1.3", "1.A1.4", "1.A2.1", "1.A2.2", "1.A2.3"], extended: ["1.A2.MR1"] },
+        B: { core: ["1.B1.1", "1.B3.1", "1.B3.2"], extended: [] },
+        C: { core: ["1.C1.1", "1.C1.2", "1.C1.3", "1.C1.4"], extended: ["1.C1.MR1", "1.C1.MR2"] },
+        D: { core: ["1.D1.1", "1.D2.1", "1.D2.2"], extended: ["1.D1.MR1"] }
+    },
+    "Lớp 2": {
+        A: { core: ["2.A1.1", "2.A1.2", "2.A1.3", "2.A1.4", "2.A2.1", "2.A2.2", "2.A3.1"], extended: ["2.A2.MR1", "2.A2.MR2", "2.A2.MR3", "2.A3.MR1"] },
+        B: { core: ["2.B1.1", "2.B3.1", "2.B3.2"], extended: ["2.B1.MR1", "2.B1.MR2", "2.B3.MR1", "2.B3.MR2"] },
+        C: { core: ["2.C1.1", "2.C3.1", "2.C3.2"], extended: ["2.C1.MR1", "2.C3.MR1"] },
+        D: { core: ["2.D1.1", "2.D1.2", "2.D2.1", "2.D2.2"], extended: ["2.D1.MR1", "2.D2.MR1"] }
+    },
+    "Lớp 3": {
+        A: { core: ["3.A1.1", "3.A1.2", "3.A1.3", "3.A1.4", "3.A1.5", "3.A2.1", "3.A2.2", "3.A2.3", "3.A3.1", "3.A3.2"], extended: ["3.A1.MR1", "3.A1.MR2", "3.A1.MR3", "3.A2.MR1", "3.A2.MR2", "3.A2.MR3"] },
+        B: { core: ["3.B2.1", "3.B3.1"], extended: ["3.B3.MR1"] },
+        C: { core: ["3.C4.1", "3.C5.1", "3.C5.2", "3.C5.3", "3.C5.4"], extended: ["3.C4.MR1", "3.C5.MR1", "3.C5.MR2"] },
+        D: { core: ["3.D1.1", "3.D2.1", "3.D2.2", "3.D2.3"], extended: ["3.D2.MR1"] }
+    },
+    "Lớp 4": {
+        A: { core: ["4.A1.1", "4.A1.2", "4.A2.1", "4.A2.2", "4.A3.1"], extended: ["4.A1.MR1", "4.A3.MR1"] },
+        B: { core: ["4.B2.1", "4.B2.2"], extended: ["4.B2.MR1"] },
+        C: { core: ["4.C2.1"], extended: ["4.C2.MR1", "4.C5.MR1", "4.C5.MR2"] },
+        D: { core: ["4.D1.1", "4.D2.1"], extended: ["4.D1.MR1"] }
+    },
+    "Lớp 5": {
+        A: { core: ["5.A1.1", "5.A1.2", "5.A2.1", "5.A2.2", "5.A2.3", "5.A3.1", "5.A3.2"], extended: ["5.A1.MR1", "5.A2.MR1", "5.A3.MR1"] },
+        B: { core: ["5.B1.1", "5.B1.2", "5.B2.1", "5.B3.1"], extended: ["5.B2.MR1"] },
+        C: { core: ["5.C5.1", "5.C5.2"], extended: ["5.C5.MR1", "5.C5.MR2", "5.C5.MR3"] },
+        D: { core: ["5.D1.1", "5.D2.1"], extended: ["5.D1.MR1", "5.D2.MR1"] }
+    },
+    "Lớp 6": {
+        A: { core: ["6.A1.1", "6.A1.2", "6.A1.3", "6.A3.1", "6.A3.2", "6.A3.3", "6.A3.4"], extended: [] },
+        B: { core: ["6.B1.1", "6.B2.1"], extended: [] },
+        C: { core: ["6.C1.1", "6.C1.2", "6.C2.1", "6.C2.2", "6.C3.1"], extended: ["6.C1.MR1", "6.C1.MR2", "6.C1.MR3", "6.C2.MR1", "6.C3.MR1"] },
+        D: { core: ["6.D1.1", "6.D2.1"], extended: ["6.D1.MR1", "6.D2.MR1", "6.D2.MR2"] }
+    },
+    "Lớp 7": {
+        A: { core: ["7.A1.1", "7.A1.2", "7.A2.1", "7.A2.2", "7.A3.1", "7.A3.2"], extended: ["7.A1.MR1", "7.A3.MR1", "7.A3.MR2"] },
+        B: { core: ["7.B2.1", "7.B2.2", "7.B3.1"], extended: [] },
+        C: { core: ["7.C4.1", "7.C5.1", "7.C5.2"], extended: ["7.C4.MR1", "7.C5.MR1"] },
+        D: { core: ["7.D1.1", "7.D2.1"], extended: ["7.D1.MR1", "7.D2.MR1"] }
+    },
+    "Lớp 8": {
+        A: { core: ["8.A1.1", "8.A1.2", "8.A2.1", "8.A2.2", "8.A3.1", "8.A3.2", "8.A3.3"], extended: ["8.A3.MR1", "8.A3.MR2"] },
+        B: { core: ["8.B1.1", "8.B2.1", "8.B3.1"], extended: [] },
+        C: { core: ["8.C1.1", "8.C5.1"], extended: ["8.C1.MR1", "8.C5.MR1"] },
+        D: { core: ["8.D1.1", "8.D2.1"], extended: ["8.D1.MR1", "8.D2.MR1", "8.D2.MR2"] }
+    },
+    "Lớp 9": {
+        A: { core: ["9.A1.1", "9.A2.1", "9.A2.2", "9.A3.1", "9.A3.2", "9.A3.3", "9.A3.4"], extended: [] },
+        B: { core: ["9.B2.1", "9.B2.2", "9.B2.3", "9.B3.1", "9.B3.2"], extended: [] },
+        C: { core: ["9.C2.1", "9.C4.1"], extended: ["9.C2.MR1", "9.C4.MR1", "9.C4.MR2"] },
+        D: { core: ["9.D1.1", "9.D2.1"], extended: ["9.D1.MR1", "9.D2.MR1", "9.D2.MR2"] }
+    },
+    "Lớp 10": {
+        A: { core: ["10.A1.1", "10.A1.2", "10.A2.1", "10.A3.1"], extended: ["10.A2.MR1"] },
+        B: { core: ["10.B2.1", "10.B3.1"], extended: ["10.B2.MR1"] },
+        C: { core: ["10.C2.1", "10.C2.2", "10.C2.3", "10.C3.1", "10.C3.2", "10.C3.3", "10.C4.1"], extended: ["10.C2.MR1", "10.C2.MR2", "10.C3.MR1", "10.C4.MR1"] },
+        D: { core: ["10.D1.1", "10.D2.1", "10.D2.2"], extended: [] }
+    },
+    "Lớp 11": {
+        A: { core: ["11.A1.1", "11.A1.2", "11.A2.1", "11.A2.2", "11.A3.1"], extended: ["11.A3.MR1"] },
+        B: { core: ["11.B2.1"], extended: ["11.B3.MR1"] },
+        C: { core: ["11.C2.1", "11.C2.2", "11.C3.1", "11.C3.2", "11.C5.1", "11.C5.2"], extended: ["11.C2.MR1", "11.C3.MR1", "11.C3.MR2", "11.C3.MR3", "11.C3.MR4", "11.C5.MR1", "11.C5.MR2"] },
+        D: { core: ["11.D1.1", "11.D2.1"], extended: ["11.D2.MR1"] }
+    },
+    "Lớp 12": {
+        A: { core: ["12.A1.1", "12.A1.2", "12.A1.3", "12.A2.1", "12.A3.1"], extended: ["12.A1.MR1", "12.A2.MR1"] },
+        B: { core: ["12.B2.1", "12.B3.1"], extended: ["12.B1.MR1"] },
+        C: { core: ["12.C2.1", "12.C3.1", "12.C3.2"], extended: ["12.C2.MR1", "12.C3.MR1", "12.C3.MR2", "12.C3.MR3", "12.C4.MR1", "12.C4.MR2"] },
+        D: { core: ["12.D1.1", "12.D2.1"], extended: ["12.D1.MR1", "12.D2.MR1", "12.D2.MR2", "12.D2.MR3"] }
+    }
+};
+
 export const AI_EDUCATION_STRANDS_QDD2422: AiEducationStrand[] = [
     {
         id: "strandA",
         codePrefix: "A",
         name: "Mạch A: Tư duy lấy con người làm trung tâm (Human-centred mindset)",
-        title: "Tư duy lấy con người làm trung tâm",
-        desc: "Khẳng định AI là công cụ phục vụ đời sống con người; học sinh làm chủ công nghệ, hiểu rõ nhu cầu và đưa ra quyết định thay vì phụ thuộc máy móc.",
+        title: "Tư duy lấy con người làm trung tâm (NLa)",
+        desc: "A1. Tính chủ động của con người • A2. AI vì sự tiến bộ của con người • A3. Công dân trong kỉ nguyên AI. Khẳng định con người là chủ thể ra quyết định và chịu trách nhiệm.",
         focusTopics: [
-            "Xác định nhu cầu con người trong bài học",
-            "Đánh giá tính phù hợp và giới hạn của giải pháp AI",
-            "Con người giữ vai trò kiểm soát và chịu trách nhiệm"
+            "A1: Tính chủ động của con người (AI là công cụ, không có cảm xúc như người)",
+            "A2: AI vì sự tiến bộ của con người (lợi ích, giới hạn của AI)",
+            "A3: Công dân trong kỉ nguyên AI (thích ứng, hợp tác cùng công nghệ)"
         ],
         sampleIndicators: {
-            "Tiểu học": "3.A1.2 (Lớp 3); 4.A1.3 (Lớp 4); 5.A2.1 (Lớp 5)",
-            "THCS": "6.A1.1 (Lớp 6); 7.A1.2 (Lớp 7); 8.A2.1 (Lớp 8); 9.A1.3 (Lớp 9)",
-            "THPT": "10.A1.1 (Lớp 10); 11.A2.2 (Lớp 11); 12.A1.2 (Lớp 12)"
+            "Tiểu học": "3.A1.1; 4.A1.1; 4.A2.1; 5.A3.1",
+            "THCS": "6.A1.1; 7.A2.1; 8.A3.1; 9.A3.2",
+            "THPT": "10.A1.1; 11.A2.1; 12.A1.1"
         }
     },
     {
         id: "strandB",
         codePrefix: "B",
         name: "Mạch B: Đạo đức Trí tuệ nhân tạo (AI Ethics)",
-        title: "Đạo đức Trí tuệ nhân tạo & An toàn",
-        desc: "Nhận diện vấn đề bản quyền, quyền riêng tư, trung thực học thuật (chống sao chép gian lận), an toàn dữ liệu cá nhân và trách nhiệm công dân số.",
+        title: "Đạo đức Trí tuệ nhân tạo (NLb)",
+        desc: "B1. Các khía cạnh đạo đức của AI • B2. Sử dụng AI an toàn và có trách nhiệm • B3. Nguyên tắc đạo đức và trách nhiệm xã hội (bảo vệ dữ liệu cá nhân, công bằng, trung thực).",
         focusTopics: [
-            "Bảo vệ dữ liệu cá nhân và thông tin trường học",
-            "Tôn trọng bản quyền tác giả và trung thực học thuật",
-            "Kiểm chứng thông tin, nhận biết thiên vị và rủi ro giả mạo"
+            "B1: Các khía cạnh đạo đức của AI (công bằng, thiên kiến, bản quyền)",
+            "B2: Sử dụng AI an toàn và có trách nhiệm (bảo vệ dữ liệu, kiểm chứng)",
+            "B3: Nguyên tắc đạo đức và trách nhiệm xã hội (trung thực, tôn trọng người khác)"
         ],
         sampleIndicators: {
-            "Tiểu học": "3.B1.1 (Lớp 3); 4.B1.2 (Lớp 4); 5.B2.1 (Lớp 5)",
-            "THCS": "6.B1.1 (Lớp 6); 7.B2.1 (Lớp 7); 8.B1.2 (Lớp 8); 9.B2.2 (Lớp 9)",
-            "THPT": "10.B1.2 (Lớp 10); 11.B2.1 (Lớp 11); 12.B1.3 (Lớp 12)"
+            "Tiểu học": "3.B2.1; 4.B2.1; 4.B2.2; 5.B1.1",
+            "THCS": "6.B1.1; 7.B2.1; 8.B2.1; 9.B2.1",
+            "THPT": "10.B2.1; 11.B2.1; 12.B2.1"
         }
     },
     {
         id: "strandC",
         codePrefix: "C",
         name: "Mạch C: Kỹ thuật và Ứng dụng AI (AI Techniques & Applications)",
-        title: "Kỹ thuật và Ứng dụng AI vào học tập",
-        desc: "Hiểu nguyên lý cơ bản của AI (nhận dạng âm thanh/hình ảnh, xử lý ngôn ngữ GenAI); khai thác công cụ AI hỗ trợ tra cứu, minh họa và giải quyết bài tập.",
+        title: "Các kĩ thuật và ứng dụng AI (NLc)",
+        desc: "C1. Đặc điểm chính của AI • C2. Ứng dụng AI trong học tập và cuộc sống • C3. Công nghệ AI • C4. Dữ liệu trong AI • C5. Kĩ thuật và thuật toán AI.",
         focusTopics: [
-            "Ứng dụng AI nhận diện đồ vật, cây cỏ, hình ảnh",
-            "Trợ lý AI hỗ trợ tóm tắt, giải bài tập và tra cứu",
-            "Thực hành với các công cụ tạo nội dung thông minh"
+            "C1–C2: Đặc điểm và ứng dụng AI trong học tập, đời sống",
+            "C3–C4: Công nghệ AI và vai trò của dữ liệu trong huấn luyện AI",
+            "C5: Kĩ thuật và thuật toán AI cơ bản (phân loại, nhận dạng)"
         ],
         sampleIndicators: {
-            "Tiểu học": "3.C1.1 (Lớp 3); 4.C2.3 (Lớp 4); 5.C1.2 (Lớp 5)",
-            "THCS": "6.C1.2 (Lớp 6); 7.C2.1 (Lớp 7); 8.C1.3 (Lớp 8); 9.C2.2 (Lớp 9)",
-            "THPT": "10.C1.3 (Lớp 10); 11.C2.2 (Lớp 11); 12.C1.4 (Lớp 12)"
+            "Tiểu học": "3.C4.1; 3.C5.1; 4.C2.1; 5.C5.1",
+            "THCS": "6.C1.1; 6.C2.1; 7.C4.1; 8.C5.1; 9.C2.1",
+            "THPT": "10.C2.1; 11.C3.1; 12.C2.1"
         }
     },
     {
         id: "strandD",
         codePrefix: "D",
         name: "Mạch D: Thiết kế và giải quyết vấn đề với AI (AI System Design)",
-        title: "Thiết kế hệ thống & Sáng tạo với AI",
-        desc: "Phát triển kỹ năng đặt câu lệnh (Prompt Engineering), thu thập dữ liệu - huấn luyện mô hình đơn giản và sáng tạo sản phẩm học tập số liên môn.",
+        title: "Thiết kế hệ thống AI (NLd)",
+        desc: "D1. Nhận diện và hình thành giải pháp • D2. Cấu trúc và tương tác, cải tiến hệ thống AI phục vụ học tập và đời sống.",
         focusTopics: [
-            "Kỹ năng đặt câu hỏi và tinh chỉnh câu lệnh (Prompt)",
-            "Thử nghiệm tương tác với hệ thống AI",
-            "Dự án sáng tạo sản phẩm học tập có ứng dụng AI"
+            "D1: Nhận diện vấn đề thực tiễn và hình thành ý tưởng giải pháp AI",
+            "D2: Tương tác, thử nghiệm, phản hồi và cải tiến hệ thống AI đơn giản"
         ],
         sampleIndicators: {
-            "Tiểu học": "4.D1.1 (Lớp 4); 5.D1.2 (Lớp 5)",
-            "THCS": "6.D1.1 (Lớp 6); 7.D1.2 (Lớp 7); 8.D2.1 (Lớp 8); 9.D1.2 (Lớp 9)",
-            "THPT": "10.D1.2 (Lớp 10); 11.D2.1 (Lớp 11); 12.D1.3 (Lớp 12)"
+            "Tiểu học": "3.D1.1; 4.D1.1; 4.D2.1; 5.D1.1",
+            "THCS": "6.D1.1; 7.D1.1; 8.D2.1; 9.D1.1",
+            "THPT": "10.D1.1; 11.D2.1; 12.D1.1"
         }
     }
 ];
 
 export const AI_STAGES_BY_LEVEL: Record<string, { stageName: string; description: string; evaluationNote: string }> = {
     "Tiểu học": {
-        stageName: "Giai đoạn giáo dục cơ bản (Tiểu học)",
-        description: "Học sinh trải nghiệm các ứng dụng AI đơn giản, trực quan để hình thành khái niệm ban đầu và nhận biết vai trò của AI; rèn luyện ý thức bảo vệ dữ liệu cá nhân.",
-        evaluationNote: "Không tổ chức bài thi hoặc đầu điểm riêng cho AI; đánh giá quá trình thông qua sự hứng thú, thảo luận và thao tác có hướng dẫn của GV."
+        stageName: "Cấp Tiểu học – Trải nghiệm trực quan (QĐ 2422 & CV 5588)",
+        description: "Hình thành nhận thức ban đầu về AI qua trải nghiệm trực quan, không cần thiết bị hoặc trên thiết bị dùng chung có GV hướng dẫn; ưu tiên Mạch A & Mạch B khi lồng ghép môn học.",
+        evaluationNote: "Không tăng YCCĐ môn học, không tổ chức bài kiểm tra hay đầu điểm riêng; đánh giá thường xuyên theo TT 27/2020/TT-BGDĐT; HS không tự tạo tài khoản cá nhân."
     },
     "THCS": {
-        stageName: "Giai đoạn giáo dục cơ bản (THCS)",
-        description: "Học sinh sử dụng công cụ AI để tạo sản phẩm số và giải quyết vấn đề học tập; hình thành tư duy phản biện, kiểm chứng thông tin và trách nhiệm công dân số.",
-        evaluationNote: "Lồng ghép vào đánh giá quá trình và sản phẩm học tập; chú trọng ý thức trung thực học thuật và không sao chép nguyên văn từ AI."
+        stageName: "Cấp THCS – Hiểu biết cơ bản & ứng dụng (QĐ 2422 & CV 5588)",
+        description: "Học sinh hiểu nguyên lí cơ bản, khai thác công cụ AI tạo sản phẩm số và giải quyết vấn đề học tập; rèn tư duy phản biện, kiểm chứng thông tin và trách nhiệm công dân số.",
+        evaluationNote: "Lồng ghép củng cố vào đánh giá quá trình và sản phẩm học tập; không phát sinh đầu điểm riêng; chú trọng trung thực học thuật và kiểm chứng thông tin."
     },
     "THPT": {
-        stageName: "Giai đoạn giáo dục định hướng nghề nghiệp (THPT)",
-        description: "Học sinh khám phá kỹ thuật, thiết kế và tối ưu prompt, thực hiện dự án STEM/AI giải quyết bài toán môn học; làm chủ công cụ và hiểu tác động xã hội.",
-        evaluationNote: "Đánh giá thông qua báo cáo dự án, sản phẩm học tập số, kỹ năng phản biện giải pháp AI và tuân thủ đạo đức thuật toán."
+        stageName: "Cấp THPT – Khám phá kĩ thuật & định hướng nghề nghiệp (QĐ 2422 & CV 5588)",
+        description: "Học sinh khám phá kĩ thuật, tối ưu tương tác, thực hiện dự án STEM/AI giải quyết bài toán môn học; đánh giá tác động xã hội và tuân thủ đạo đức AI.",
+        evaluationNote: "Đánh giá thông qua báo cáo dự án, sản phẩm học tập số, kĩ năng phản biện giải pháp AI và tuân thủ đạo đức, pháp luật về dữ liệu."
     }
 };
 
 export const RECOMMENDED_AI_TOOLS: Record<string, { name: string; tag: string; desc: string }[]> = {
     "Tiểu học": [
-        { name: "AutoDraw / Quick, Draw!", tag: "Thị giác máy tính", desc: "AI nhận diện nét vẽ và gợi ý hình ảnh sinh động." },
-        { name: "Teachable Machine", tag: "Máy học trực quan", desc: "Huấn luyện nhận dạng hình ảnh con vật, cây cối đơn giản." },
-        { name: "Canva Magic Studio (Edu)", tag: "Sáng tạo số", desc: "Tạo tranh ảnh minh họa an toàn cho học sinh tiểu học." },
-        { name: "Google Lens / Dịch hình ảnh", tag: "Tra cứu thực tế", desc: "Nhận diện loài hoa, cây cảnh, đồ vật xung quanh." }
+        { name: "Teachable Machine", tag: "Máy học trực quan (QĐ 2422)", desc: "Huấn luyện mô hình phân loại hình ảnh/âm thanh trực quan trên máy GV, không cần tài khoản HS." },
+        { name: "ML for Kids tích hợp Scratch", tag: "Lập trình AI (QĐ 2422)", desc: "Trải nghiệm huấn luyện phân loại dữ liệu đơn giản và ghép khối lệnh Scratch." },
+        { name: "Quick, Draw! / AutoDraw", tag: "Nhận dạng hình vẽ", desc: "Trò chơi nhận diện nét vẽ trực quan giúp HS hiểu AI học từ mẫu dữ liệu." },
+        { name: "Canva Magic Studio (Edu)", tag: "Minh họa sư phạm", desc: "GV thao tác trình chiếu tạo học liệu trực quan minh họa bài học." }
     ],
     "THCS": [
-        { name: "Gemini / ChatGPT có định hướng", tag: "GenAI Ngôn ngữ", desc: "Tra cứu, tóm tắt và gợi ý ý tưởng học tập có kiểm chứng." },
-        { name: "Quizizz / Kahoot AI", tag: "Tương tác lớp học", desc: "Trò chơi trắc nghiệm và ôn tập kiến thức nhanh." },
-        { name: "Scratch AI Extension", tag: "Lập trình AI", desc: "Lập trình khối lệnh tích hợp nhận dạng giọng nói, khuôn mặt." },
-        { name: "Phần mềm mô phỏng ảo / PhET", tag: "Thí nghiệm số", desc: "Mô phỏng hiện tượng tự nhiên và khoa học." }
+        { name: "Teachable Machine", tag: "Huấn luyện mô hình", desc: "Thực hành thu thập dữ liệu, huấn luyện và kiểm thử mô hình nhận dạng." },
+        { name: "ML for Kids / Scratch AI", tag: "Lập trình AI", desc: "Tạo dự án nhận dạng văn bản, hình ảnh, âm thanh bằng khối lệnh." },
+        { name: "Gemini / ChatGPT có định hướng", tag: "GenAI Ngôn ngữ", desc: "Tra cứu, tóm tắt và gợi ý ý tưởng học tập có kiểm chứng nguồn." },
+        { name: "Phần mềm mô phỏng ảo / PhET", tag: "Thí nghiệm số", desc: "Mô phỏng hiện tượng tự nhiên và khoa học tương tác." }
     ],
     "THPT": [
-        { name: "Gemini Advanced / Claude / Copilot", tag: "Trợ lý nghiên cứu", desc: "Hỗ trợ lập dàn ý, phản biện luận điểm, phân tích số liệu." },
-        { name: "Prompt Engineering Studio", tag: "Tối ưu câu lệnh", desc: "Rèn luyện kỹ năng thiết kế prompt đa bước và kiểm thử." },
-        { name: "Google Colab / Python AI", tag: "STEM & Khoa học", desc: "Xử lý dữ liệu thực nghiệm và xây dựng mô hình dự đoán." },
+        { name: "Google Colab / Python AI", tag: "STEM & Khoa học dữ liệu", desc: "Xử lý dữ liệu thực nghiệm và xây dựng mô hình dự đoán." },
+        { name: "Teachable Machine / TensorFlow", tag: "Học máy", desc: "Huấn luyện, đánh giá độ chính xác và thảo luận thiên kiến dữ liệu." },
+        { name: "Gemini / Claude / Copilot", tag: "Trợ lý nghiên cứu", desc: "Hỗ trợ lập dàn ý, phản biện luận điểm, phân tích số liệu có kiểm chứng." },
         { name: "Canva / Figma AI", tag: "Thiết kế sản phẩm", desc: "Thiết kế poster, infographic báo cáo dự án học tập." }
     ]
 };

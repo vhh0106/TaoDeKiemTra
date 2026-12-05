@@ -12,7 +12,7 @@
     "encode-key": "node scripts/encodeKey.js"
   },
   "dependencies": {
-    "@google/genai": "^1.20.0",
+    "@google/genai": "^3.7.0",
     "express": "^5.2.1",
     "gh-pages": "^6.3.0",
     "katex": "^0.19.0",

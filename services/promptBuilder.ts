@@ -1,5 +1,228 @@
 import type { ExamFormData, LessonPlanFormData } from '../types.ts';
-import { isEnglishSubject, ENGLISH_EXAM_FORMATS, ENGLISH_SKILL_CATEGORIES } from '../constants.ts';
+import {
+  isEnglishSubject,
+  ENGLISH_EXAM_FORMATS,
+  ENGLISH_SKILL_CATEGORIES,
+  DIGITAL_COMPETENCE_DOMAINS,
+  DIGITAL_LEVEL_CODE_BY_GRADE,
+  DIGITAL_LEVEL_BY_GRADE,
+  ATM_GROUPS_CV6206,
+  AI_QDD2422_CODES_BY_GRADE,
+  AI_EDUCATION_STRANDS_QDD2422,
+} from '../constants.ts';
+
+/* ==========================================================================
+   HÀM HỖ TRỢ CHUẨN HÓA BỘ MÃ TÍCH HỢP CHÍNH THỨC THEO BỘ GD&ĐT:
+   - Năng lực số: Thông tư 02/2025/TT-BGDĐT & Công văn 3456/BGDĐT-GDPT
+   - Giáo dục An toàn mạng toàn diện: Công văn 6206/BGDĐT-GDPT (ATM1–ATM8)
+   - Giáo dục Trí tuệ nhân tạo: QĐ 2422/QĐ-BGDĐT (18/8/2026) & CV 5588/BGDĐT-GDPT (19/8/2026)
+   - Lồng ghép GDQP&AN: Thông tư 08/2024/TT-BGDĐT (15/5/2024)
+   ========================================================================== */
+
+const buildNlsAndAtmContext = (data: LessonPlanFormData) => {
+  const isNlsEnabled = Boolean(
+    (data.integrateNls ?? (data.integrateDigitalCompetence && data.digitalDomains && data.digitalDomains.length > 0)) &&
+    data.digitalDomains &&
+    data.digitalDomains.length > 0
+  );
+
+  const selectedDomains = isNlsEnabled ? (data.digitalDomains || []) : [];
+  const domainCount = selectedDomains.length;
+  const levelCode = DIGITAL_LEVEL_CODE_BY_GRADE[data.grade] || (data.schoolLevel === 'Tiểu học' ? 'CB2' : data.schoolLevel === 'THCS' ? 'TC1' : 'NC1');
+  const levelLabel = DIGITAL_LEVEL_BY_GRADE[data.grade] || levelCode;
+  const isPrimary = data.schoolLevel === 'Tiểu học';
+  const isInformatics = (data.subject || '').toLowerCase().includes('tin học');
+
+  const selectedDomainObjs = selectedDomains
+    .map((name) => DIGITAL_COMPETENCE_DOMAINS.find((d) => d.name === name))
+    .filter((d): d is NonNullable<typeof d> => Boolean(d));
+
+  const getValidIndicatorsForDomain = (domain: typeof DIGITAL_COMPETENCE_DOMAINS[number]): string[] => {
+    const codes: string[] = [];
+    for (const comp of domain.components) {
+      if (levelCode === 'CB1') {
+        const suffixes = comp.cb1Suffixes || [];
+        suffixes.forEach((s) => codes.push(`${comp.code}.${levelCode}${s}`));
+      } else if (levelCode === 'CB2') {
+        const suffixes = comp.cb2Suffixes || [];
+        suffixes.forEach((s) => codes.push(`${comp.code}.${levelCode}${s}`));
+      } else {
+        codes.push(`${comp.code}.${levelCode}a`, `${comp.code}.${levelCode}b`);
+      }
+    }
+    return codes;
+  };
+
+  const validNlsCatalogText = selectedDomainObjs
+    .map((domain) => {
+      const validCodes = getValidIndicatorsForDomain(domain);
+      const compNotes = domain.components
+        .filter((c) => levelCode === 'CB1' && c.note)
+        .map((c) => `Lưu ý ${c.code}: ${c.note}`)
+        .join(' ');
+      return `  + ${domain.name} (NL thành phần ${domain.componentRange}): Mã chỉ báo hợp lệ cho ${data.grade} (${levelCode}): [${validCodes.join(', ')}].${compNotes ? ` (${compNotes})` : ''}`;
+    })
+    .join('\n');
+
+  const selectedAtmCodes = isNlsEnabled && data.integrateAtm === true ? (data.atmGroups || []) : [];
+  const selectedAtmObjs = selectedAtmCodes
+    .map((code) => ATM_GROUPS_CV6206.find((a) => a.code === code || a.id === code))
+    .filter((a): a is NonNullable<typeof a> => Boolean(a));
+
+  const isAtmEnabled = Boolean(isNlsEnabled && data.integrateAtm === true && selectedAtmObjs.length > 0);
+
+  const atmDetailsText = selectedAtmObjs
+    .map((atm) => {
+      const focus =
+        levelCode === 'CB1'
+          ? atm.cb1Focus
+          : levelCode === 'CB2'
+          ? atm.cb2Focus
+          : atm.secondaryFocus;
+      const prefixTag = isInformatics ? `[${atm.informaticsLevel}]${atm.code}` : atm.code;
+      return `  + ${prefixTag} (${atm.title}) — Neo vào NL TT 02/2025: ${atm.nlsAnchors.join(', ')}. Trọng tâm ${data.grade} (${levelCode}): ${focus}. Khẩu hiệu/quy tắc chuẩn: "${atm.slogans.join('" / "')}".`;
+    })
+    .join('\n');
+
+  // Tạo mã ví dụ ĐỘNG 100% hợp lệ từ đúng miền NLS và nhóm ATM người dùng đã chọn
+  const firstDomain = selectedDomainObjs[0];
+  const firstDomainCodes = firstDomain ? getValidIndicatorsForDomain(firstDomain) : [];
+  const exampleNlsCode = firstDomainCodes[0] || `1.1.${levelCode}a`;
+
+  const secondDomain = selectedDomainObjs[1];
+  const secondDomainCodes = secondDomain ? getValidIndicatorsForDomain(secondDomain) : [];
+  const secondExampleNlsCode = secondDomainCodes[0] || '';
+
+  let exampleCombinedCode = exampleNlsCode;
+  if (isAtmEnabled && selectedAtmObjs[0]) {
+    const firstAtm = selectedAtmObjs[0];
+    // Ưu tiên chọn mã neo khớp với miền đã chọn nếu có
+    const matchedAnchor = firstAtm.nlsAnchors.find((anc) =>
+      firstDomainCodes.some((c) => c.startsWith(`${anc}.`))
+    );
+    const anchorIndicator = matchedAnchor
+      ? firstDomainCodes.find((c) => c.startsWith(`${matchedAnchor}.`)) || exampleNlsCode
+      : `${firstAtm.nlsAnchors[0]}.${levelCode}a`;
+    const safeAnchorIndicator =
+      levelCode === 'CB1' && anchorIndicator.startsWith('6.1.')
+        ? '6.2.CB1a'
+        : anchorIndicator;
+
+    exampleCombinedCode = isInformatics
+      ? `[${firstAtm.informaticsLevel}]${firstAtm.code} – ${safeAnchorIndicator}`
+      : `${safeAnchorIndicator} – ${firstAtm.code}`;
+  }
+
+  let secondExampleCombinedCode = secondExampleNlsCode;
+  if (isAtmEnabled && selectedAtmObjs[1]) {
+    const secondAtm = selectedAtmObjs[1];
+    const pool = secondDomainCodes.length > 0 ? secondDomainCodes : firstDomainCodes;
+    const matchedAnchor = secondAtm.nlsAnchors.find((anc) =>
+      pool.some((c) => c.startsWith(`${anc}.`))
+    );
+    const rawInd = matchedAnchor
+      ? pool.find((c) => c.startsWith(`${matchedAnchor}.`)) || `${secondAtm.nlsAnchors[0]}.${levelCode}a`
+      : `${secondAtm.nlsAnchors[0]}.${levelCode}a`;
+    const safeInd = levelCode === 'CB1' && rawInd.startsWith('6.1.') ? '6.2.CB1a' : rawInd;
+    secondExampleCombinedCode = isInformatics
+      ? `[${secondAtm.informaticsLevel}]${secondAtm.code} – ${safeInd}`
+      : `${safeInd} – ${secondAtm.code}`;
+  }
+
+  const singleDomainPrefix =
+    domainCount === 1 && firstDomain ? `${firstDomain.domainNumber}.` : '';
+
+  return {
+    isNlsEnabled,
+    isAtmEnabled,
+    isPrimary,
+    isInformatics,
+    levelCode,
+    levelLabel,
+    selectedDomains,
+    selectedDomainObjs,
+    domainCount,
+    selectedAtmObjs,
+    validNlsCatalogText,
+    atmDetailsText,
+    exampleNlsCode,
+    exampleCombinedCode,
+    secondExampleCombinedCode,
+    singleDomainPrefix,
+  };
+};
+
+const buildAi2422Context = (data: LessonPlanFormData) => {
+  const isAiEnabled = Boolean(
+    data.integrateAi2422 === true &&
+    data.aiStrands &&
+    data.aiStrands.length > 0
+  );
+
+  const selectedStrandNames = isAiEnabled ? (data.aiStrands || []) : [];
+  const selectedStrandObjs = selectedStrandNames
+    .map((name) => AI_EDUCATION_STRANDS_QDD2422.find((s) => s.name === name))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
+  const gradeTable = AI_QDD2422_CODES_BY_GRADE[data.grade] || AI_QDD2422_CODES_BY_GRADE['Lớp 4'];
+
+  const validAiCatalogLines = selectedStrandObjs.map((strand) => {
+    const entry = gradeTable[strand.codePrefix];
+    const coreList = entry?.core || [];
+    const extList = entry?.extended || [];
+    return `  + ${strand.name}: Mã cốt lõi ${data.grade} hợp lệ = [${coreList.join(', ')}]${extList.length > 0 ? ` | Mã mở rộng (tùy chọn, không bắt buộc) = [${extList.join(', ')}]` : ''}.`;
+  });
+
+  const firstStrand = selectedStrandObjs[0];
+  const firstEntry = firstStrand ? gradeTable[firstStrand.codePrefix] : undefined;
+  const exampleAiCode = firstEntry?.core?.[0] || firstEntry?.extended?.[0] || '4.A1.1';
+
+  const hasSelectedAiTools = Boolean(isAiEnabled && data.suggestedAiTools && data.suggestedAiTools.length > 0);
+  const suggestedToolsText = hasSelectedAiTools ? (data.suggestedAiTools || []).join(', ') : '';
+
+  return {
+    isAiEnabled,
+    selectedStrandNames,
+    selectedStrandObjs,
+    aiStrandsText: selectedStrandNames.join('; '),
+    validAiCatalogText: validAiCatalogLines.join('\n'),
+    exampleAiCode,
+    hasSelectedAiTools,
+    suggestedToolsText,
+  };
+};
+
+export const buildLessonPlanSystemInstruction = (data: LessonPlanFormData): string => {
+  const nlsCtx = buildNlsAndAtmContext(data);
+  const aiCtx = buildAi2422Context(data);
+  const isQpanEnabled = Boolean(data.integrateQpan08 === true && data.qpanThemes && data.qpanThemes.length > 0);
+
+  if (isEnglishSubject(data.subject)) {
+    const regs: string[] = [
+      'Vietnam General Education Program 2018 (GDPT 2018)',
+      "the textbook 'Tiếng Anh - Global Success' (Bộ sách Kết nối tri thức với cuộc sống)",
+    ];
+    if (nlsCtx.isNlsEnabled) regs.push('Circular 02/2025/TT-BGDĐT & Dispatch 3456/BGDĐT-GDPT (Digital Competence)');
+    if (nlsCtx.isAtmEnabled) regs.push('Dispatch 6206/BGDĐT-GDPT (Comprehensive Online Safety ATM1–ATM8)');
+    if (aiCtx.isAiEnabled) regs.push('Decision 2422/QĐ-BGDĐT & Dispatch 5588/BGDĐT-GDPT (AI Education Framework)');
+    if (isQpanEnabled) regs.push('Circular 08/2024/TT-BGDĐT (National Defense & Security Education)');
+    return `You are an expert English Language Teaching (ELT) educational specialist AI creating high-quality English lesson plans strictly adhering to ${regs.join(', ')}. Output the lesson plan 100% in English following the authentic lesson plan template and strictly include ONLY the integrations enabled in the prompt.`;
+  }
+
+  const baseReg =
+    data.schoolLevel === 'Tiểu học'
+      ? 'Official Dispatch 2345/BGDĐT-GDTH and Circular 27/2020/TT-BGDĐT'
+      : 'Official Dispatch 5512/BGDĐT-GDTrH';
+  const extras: string[] = [];
+  if (nlsCtx.isNlsEnabled) extras.push('Digital Competence Framework (Circular 02/2025/TT-BGDĐT & Dispatch 3456/BGDĐT-GDPT)');
+  if (nlsCtx.isAtmEnabled) extras.push('Comprehensive Online Safety Education ATM1–ATM8 (Dispatch 6206/BGDĐT-GDPT)');
+  if (aiCtx.isAiEnabled) extras.push('AI Education Framework (Decision 2422/QĐ-BGDĐT & Dispatch 5588/BGDĐT-GDPT)');
+  if (isQpanEnabled) extras.push('National Defense & Security Education (Circular 08/2024/TT-BGDĐT)');
+
+  const regSummary = extras.length > 0 ? `${baseReg}, integrating ONLY: ${extras.join('; ')}` : `${baseReg} (pure subject lesson plan without extra integrations)`;
+
+  return `You are an expert Vietnamese pedagogical specialist AI creating comprehensive lesson plans strictly adhering to ${regSummary}. Never include any disabled integration, unselected domain/strand/ATM group, or fabricated regulatory codes.`;
+};
 
 /* ==========================================================================
    PROMPT DÀNH CHO: SOẠN KẾ HOẠCH BÀI DẠY (GIÁO ÁN) MÔN TIẾNG ANH (ENGLISH)
@@ -41,62 +264,83 @@ export const createEnglishLessonPlanPrompt = (data: LessonPlanFormData): string 
   const unitTitle = data.themeName ? data.themeName : (data.lessonName.toLowerCase().includes('unit') ? '' : `Unit 1: All about me!`);
   const lessonTitle = data.lessonName || 'Lesson 1 (1, 2, 3)';
 
-  const aiStrandsText = data.aiStrands && data.aiStrands.length > 0
-    ? data.aiStrands.join('; ')
-    : 'Human-centred mindset & AI techniques in education';
+  const nlsCtx = buildNlsAndAtmContext(data);
+  const aiCtx = buildAi2422Context(data);
 
-  const isNlsEnabled = Boolean(
-    (data.integrateNls ?? (data.integrateDigitalCompetence && data.digitalDomains && data.digitalDomains.length > 0)) &&
-    data.digitalDomains &&
-    data.digitalDomains.length > 0
-  );
-
-  const isAiEnabled = Boolean(
-    data.integrateAi2422 === true &&
-    data.aiStrands &&
-    data.aiStrands.length > 0
-  );
-
+  const isNlsEnabled = nlsCtx.isNlsEnabled;
+  const isAtmEnabled = nlsCtx.isAtmEnabled;
+  const isAiEnabled = aiCtx.isAiEnabled;
   const isQpanEnabled = Boolean(
     data.integrateQpan08 === true &&
     data.qpanThemes &&
     data.qpanThemes.length > 0
   );
 
-  const hasSelectedAiTools = Boolean(isAiEnabled && data.suggestedAiTools && data.suggestedAiTools.length > 0);
-  const suggestedToolsText = hasSelectedAiTools
-    ? (data.suggestedAiTools || []).join(', ')
-    : '';
+  const hasSelectedAiTools = aiCtx.hasSelectedAiTools;
+  const suggestedToolsText = aiCtx.suggestedToolsText;
 
   const qpanThemesText = data.qpanThemes && data.qpanThemes.length > 0
     ? data.qpanThemes.join('; ')
     : 'Love for hometown, pride in sea and islands, friendly school environment and public discipline';
 
-  const selectedDomains = isNlsEnabled ? (data.digitalDomains || []) : [];
-  const domainCount = selectedDomains.length;
-  const singleDomainMatch = domainCount === 1 ? selectedDomains[0].match(/Miền\s*(\d+)/i) : null;
-  const singleDomainNumber = singleDomainMatch ? singleDomainMatch[1] : null;
-  const singleDomainPrefix = singleDomainNumber ? `NLS ${singleDomainNumber}.` : 'NLS ';
+  const selectedDomains = nlsCtx.selectedDomains;
+  const domainCount = nlsCtx.domainCount;
+
+  const integrationSectionLabel = (() => {
+    if (isNlsEnabled && isAtmEnabled && isAiEnabled) {
+      return 'Digital Competence (TT 02/2025 & CV 3456), Online Safety (CV 6206 – ATM) & AI Literacy (QĐ 2422 & CV 5588)';
+    }
+    if (isNlsEnabled && isAtmEnabled) {
+      return 'Digital Competence & Comprehensive Online Safety (Circular 02/2025, CV 3456 & CV 6206 – ATM)';
+    }
+    if (isNlsEnabled && isAiEnabled) {
+      return 'Digital Competence (Circular 02/2025 & CV 3456) & AI Literacy (Decision 2422 & CV 5588)';
+    }
+    if (isNlsEnabled) {
+      return 'Digital Competence (Circular 02/2025/TT-BGDĐT & CV 3456/BGDĐT-GDPT)';
+    }
+    if (isAiEnabled) {
+      return 'AI Literacy (Decision 2422/QĐ-BGDĐT & CV 5588/BGDĐT-GDPT)';
+    }
+    return '';
+  })();
 
   return `
 You are an expert English Language Teaching (ELT) educational specialist in Vietnam, with profound expertise in:
 1. The national English textbook **"Tiếng Anh - Global Success" (Bộ sách Kết nối tri thức với cuộc sống của Nhà xuất bản Giáo dục Việt Nam)**.
-2. Vietnam's **General Education Program 2018 (Chương trình GDPT 2018)** for English.${isAiEnabled ? `
-3. Decision No. 2422/QĐ-BGDĐT on Artificial Intelligence (AI) education framework.` : ''}${isNlsEnabled ? `
-4. Circular No. 02/2025/TT-BGDĐT on Digital Competence framework.` : ''}${isQpanEnabled ? `
-5. Circular No. 08/2024/TT-BGDĐT on integrating National Defense and Security Education into school subjects.` : ''}
+2. Vietnam's **General Education Program 2018 (Chương trình GDPT 2018)** for English.${isNlsEnabled ? `
+3. **Circular No. 02/2025/TT-BGDĐT** & **Dispatch No. 3456/BGDĐT-GDPT** on Digital Competence Framework (Grade ${gradeNumber} level: **${nlsCtx.levelCode}**).` : ''}${isAtmEnabled ? `
+4. **Dispatch No. 6206/BGDĐT-GDPT** on Comprehensive Online Safety Education (ATM1–ATM8 anchored to Circular 02/2025 indicators) & **Law on Personal Data Protection No. 91/2025/QH15**.` : ''}${isAiEnabled ? `
+5. **Decision No. 2422/QĐ-BGDĐT (18/8/2026)** & **Dispatch No. 5588/BGDĐT-GDPT (19/8/2026)** on Artificial Intelligence (AI) Education Framework.` : ''}${isQpanEnabled ? `
+6. **Circular No. 08/2024/TT-BGDĐT** on integrating National Defense and Security Education into school subjects.` : ''}
 
-**CRITICAL INSTRUCTION - STRICT INTEGRATION SELECTION RULES (CHỌN 1 CHỈ XUẤT HIỆN ĐÚNG 1):**
-${isNlsEnabled ? `- DIGITAL COMPETENCE (Circular 02/2025): [ENABLED]
+**CRITICAL INSTRUCTION - STRICT INTEGRATION SELECTION RULES (CHỌN GÌ RA ĐÓ - CHỌN 1 CHỈ XUẤT HIỆN ĐÚNG 1):**
+${isNlsEnabled ? `- DIGITAL COMPETENCE (Circular 02/2025 & CV 3456): [ENABLED - Grade ${gradeNumber} Level: ${nlsCtx.levelCode}]
   * Selected domain(s): ${selectedDomains.join('; ')} (${domainCount} domain(s)).
-  ${domainCount === 1 ? `* ⚠️ STRICT REQUIREMENT: User selected ONLY ONE domain: "${selectedDomains[0]}". Output MUST contain ONLY this single domain with matching codes (${singleDomainPrefix}...). STRICTLY DO NOT output a 2nd domain or any other domains!` : `* Output MUST contain ONLY the selected ${domainCount} domain(s). Do NOT add unselected domains.`}` : `- DIGITAL COMPETENCE (Circular 02/2025): [DISABLED] -> YOU MUST NOT include any NLS codes, Circular 02/2025, or digital competence framework sections.`}
-${isAiEnabled ? `- ARTIFICIAL INTELLIGENCE (Decision 2422): [ENABLED] -> Include AI literacy (${aiStrandsText}).
-  ${hasSelectedAiTools ? `* Selected AI tools: ${suggestedToolsText}. Include these tools in Teaching aids.` : `* ⚠️ AI TOOLS NOTICE: User DID NOT select any pedagogical AI tools. STRICTLY DO NOT mention any specific AI tools (such as Canva, AutoDraw, Teachable Machine, QuickDraw...) anywhere in this lesson plan!`}` : `- ARTIFICIAL INTELLIGENCE (Decision 2422): [DISABLED] -> YOU MUST NOT include any AI codes (e.g. 4.A1.3), Decision 2422, or AI tools/activities anywhere.`}
+  * EXACT VALID CV 3456 CODES FOR SELECTED DOMAIN(S) ONLY:
+${nlsCtx.validNlsCatalogText}
+  ${domainCount === 1 ? `* ⚠️ STRICT REQUIREMENT: User selected ONLY ONE domain: "${selectedDomains[0]}". Output MUST contain ONLY this single domain with matching official codes starting with "${nlsCtx.singleDomainPrefix}" at level ${nlsCtx.levelCode} (e.g. ${nlsCtx.exampleNlsCode}). STRICTLY DO NOT output a 2nd domain or any other domains!` : `* Output MUST contain ONLY the selected ${domainCount} domain(s) using ONLY valid ${nlsCtx.levelCode} codes above. Do NOT add unselected domains.`}` : `- DIGITAL COMPETENCE (Circular 02/2025 & CV 3456): [DISABLED] -> YOU MUST NOT include any NLS codes, Circular 02/2025, CV 3456, or digital competence sections.`}
+${isAtmEnabled ? `- COMPREHENSIVE ONLINE SAFETY (CV 6206 – ATM1–ATM8, attached to NLS): [ENABLED]
+  * Selected ATM group(s) ONLY:
+${nlsCtx.atmDetailsText}
+  * Notation format: \`[CV3456_Code – ATMx]\` (e.g. \`[${nlsCtx.exampleCombinedCode}]\`).
+  * Safety & data protection rules (Law 91/2025/QH15): Use fictional character names only; NEVER collect or display real pupil personal data (home address, phone number, passwords); primary pupils do NOT create personal accounts.` : `- COMPREHENSIVE ONLINE SAFETY (CV 6206 – ATM1–ATM8): [DISABLED] -> YOU MUST NOT mention ATM, ATM1–ATM8, or Dispatch 6206/BGDĐT-GDPT anywhere in this lesson plan.`}
+${isAiEnabled ? `- ARTIFICIAL INTELLIGENCE (Decision 2422/QĐ-BGDĐT & CV 5588): [ENABLED]
+  * Selected strand(s): ${aiCtx.aiStrandsText}.
+  * EXACT VALID DECISION 2422 CODES FOR GRADE ${gradeNumber} (ONLY USE CODES FROM THIS LIST, NEVER INVENT FAKE CODES):
+${aiCtx.validAiCatalogText}
+  * Pedagogical rule (CV 5588): Reinforce core content naturally without adding subject learning outcomes or separate scores/tests; humans remain decision-makers; no student personal accounts.
+  ${hasSelectedAiTools ? `* Selected AI tools: ${suggestedToolsText}. Include these tools in Teaching aids.` : `* ⚠️ AI TOOLS NOTICE: User DID NOT select any pedagogical AI tools. STRICTLY DO NOT mention any specific AI tools (such as Canva, AutoDraw, Teachable Machine, QuickDraw, ChatGPT, Gemini...) anywhere in this lesson plan!`}` : `- ARTIFICIAL INTELLIGENCE (Decision 2422 & CV 5588): [DISABLED] -> YOU MUST NOT include any AI codes, Decision 2422, CV 5588, or AI tools/activities anywhere.`}
 ${isQpanEnabled ? `- NATIONAL DEFENSE & SECURITY (Circular 08/2024): [ENABLED] -> Integrate peaceful patriotism and discipline naturally (${qpanThemesText}).` : `- NATIONAL DEFENSE & SECURITY (Circular 08/2024): [DISABLED] -> YOU MUST NOT include any national defense, military, border/island sovereignty, or Circular 08/2024 tasks or notes anywhere in this lesson plan.`}
 
-${isNlsEnabled && !isAiEnabled ? `⚠️ STRICT MUTUAL EXCLUSIVITY: Digital competence is ON, but AI is OFF. In Section 2 (Competences), the line MUST BE ONLY: "- Digital competence (Circular 02/2025/TT-BGDĐT): ...". YOU MUST NOT write "Digital competence & AI literacy" and MUST NOT mention AI anywhere!` : ''}
-${!isNlsEnabled && isAiEnabled ? `⚠️ STRICT MUTUAL EXCLUSIVITY: AI is ON, but Digital competence is OFF. In Section 2 (Competences), the line MUST BE ONLY: "- AI literacy (Decision 2422/QĐ-BGDĐT): ...". YOU MUST NOT write "Digital competence" and MUST NOT mention Circular 02/2025 anywhere!` : ''}
-${!isNlsEnabled && !isAiEnabled ? `⚠️ STRICT EXCLUSION: Both Digital competence and AI are OFF. STRICTLY DO NOT include any digital competence or AI literacy lines in Section 2!` : ''}
+${isNlsEnabled && !isAiEnabled ? `⚠️ STRICT MUTUAL EXCLUSIVITY: Digital competence is ON, but AI is OFF. STRICTLY DO NOT mention AI Literacy, Decision 2422, or CV 5588 anywhere!` : ''}
+${!isNlsEnabled && isAiEnabled ? `⚠️ STRICT MUTUAL EXCLUSIVITY: AI is ON, but Digital competence is OFF. STRICTLY DO NOT mention Digital Competence, Circular 02/2025, CV 3456, or ATM anywhere!` : ''}
+${!isNlsEnabled && !isAiEnabled ? `⚠️ STRICT EXCLUSION: Both Digital competence and AI are OFF. STRICTLY DO NOT include any digital competence, ATM, or AI literacy lines in Section 2!` : ''}
+
+**CONCISE INTEGRATION FORMAT RULE (DO NOT BE VERBOSE):**
+- In Section 2 (Competences), list each official code concisely on ONE bullet line:
+  \`* **[Official Code] - Teacher's measure:** [1–2 concise sentences describing what the teacher does in "${lessonTitle}"].\`
+- Do NOT write verbose nested sub-bullets like "Students' Learning Activity" or "Integration Address" inside Section A.
 
 TASK: Prepare a complete, highly detailed, pedagogical **LESSON PLAN - ENGLISH (KẾ HOẠCH BÀI DẠY MÔN TIẾNG ANH)** written entirely in English, following the EXACT format, sections, procedures, and styling of the provided authentic lesson plan from the user's document.
 
@@ -119,19 +363,19 @@ CRITICAL FORMATTING & CONTENT RULES:
        - Self-control and independent learning: perform pronunciation and speaking tasks.
        - Critical thinking and creativity: learn how to ask and answer questions about personal information correctly and fluently.
 ${(() => {
-  if (isNlsEnabled && isAiEnabled) {
-    return `       - **Digital Competence & AI Literacy:**
-         * **[${singleDomainPrefix}1.1] - Teacher's measure:** Prepares and displays digital flashcards/audio on hoclieu.vn/screen for topic "${lessonTitle}", guiding Ss to extract target words and communicative structures safely.
-         * **[Code 4.C1.2] - Teacher's measure:** Demonstrates contextual AI pronunciation/visual support ${hasSelectedAiTools ? `(${suggestedToolsText}) ` : ''}for "${lessonTitle}", reminding pupils that human learners control communication.`;
-  } else if (isNlsEnabled) {
-    return `       - **Digital Competence (Circular 02/2025/TT-BGDĐT):**
-         * **[${singleDomainPrefix}1.1] - Teacher's measure:** Uses interactive digital materials (hoclieu.vn/screen) for "${lessonTitle}", guiding Ss to extract vocabulary and structures safely. (DO NOT mention AI or Decision 2422).`;
-  } else if (isAiEnabled) {
-    return `       - **AI Literacy (Decision 2422/QĐ-BGDĐT):**
-         * **[Code 4.C1.2] - Teacher's measure:** Demonstrates AI-assisted language interaction ${hasSelectedAiTools ? `using ${suggestedToolsText} ` : ''}relevant to "${lessonTitle}", reminding pupils that humans master communication. (DO NOT mention Circular 02/2025${!hasSelectedAiTools ? ', DO NOT mention specific AI tool names' : ''}).`;
-  } else {
-    return '';
+  if (!isNlsEnabled && !isAiEnabled) return '';
+  const lines: string[] = [`       - **${integrationSectionLabel}:**`];
+  if (isNlsEnabled) {
+    lines.push(
+      `         * **[${nlsCtx.exampleCombinedCode}] - Teacher's measure:** Prepares and displays interactive digital materials on hoclieu.vn/screen for "${lessonTitle}", guiding Ss to practice target vocabulary and structures${isAtmEnabled ? ' while applying safe online behavior with fictional character scenarios' : ''}.`
+    );
   }
+  if (isAiEnabled) {
+    lines.push(
+      `         * **[Code ${aiCtx.exampleAiCode}] - Teacher's measure:** Guides Ss to observe a teacher-led contextual example${hasSelectedAiTools ? ` using ${suggestedToolsText}` : ''} relevant to "${lessonTitle}", emphasizing that humans control communication and verify information.`
+    );
+  }
+  return lines.join('\n');
 })()}
      * **### 3. Attitudes/ Qualities:**
        - Show pride in their personal information, hobbies, hometown, family, and country.
@@ -160,7 +404,7 @@ ${(() => {
        - A few pairs perform in front of class.
      * **4. Production: (5-7’)**
        - **Activity 4. Let’s talk.** (or Role-play / Survey / Find someone who...).
-       - Free communicative speaking practice using real student information.
+       - Free communicative speaking practice${isAtmEnabled ? ' using safe fictional cards/scenarios (no real private personal addresses shared online)' : ' using meaningful contexts'}.
      * **5. Fun corner and wrap-up: (4-5’)**
        - Engaging educational game (Pass the teddy bears / Lucky windows / Roll the dice / Guessing game).
        - Clear rules, examples of student exchanges during game.
@@ -208,10 +452,10 @@ By the end of the lesson, Ss will be able to:
 - Communication and collaboration: ...
 - Self-control and independent learning: ...
 - Critical thinking and creativity: ...
-${(isNlsEnabled || isAiEnabled) ? `- Digital competence & AI literacy (Decision 2422/QĐ-BGDĐT & Circular 02/2025): ...` : ''}
+${integrationSectionLabel ? `- **${integrationSectionLabel}:** ...` : ''}
 ### 3. Attitudes/ Qualities:
 - ...
-${isQpanEnabled ? `- Integration of National Defense & Security Education (under Circular 08/2024/TT-BGDĐT): ...` : ''}
+${isQpanEnabled ? `- **[National Defense & Security Education - Teacher's measure]:** ...` : ''}
 
 ## B. TEACHING AIDS:
 - Teacher: website hoclieu.vn, laptop, textbook (Tiếng Anh ${gradeNumber} - Global Success), lesson plan, TV...
@@ -225,7 +469,7 @@ ${isQpanEnabled ? `- Integration of National Defense & Security Education (under
 | **Activity 2. Look, listen and repeat:**<br/>***Aims:** ...<br/>***Procedure:**<br/>- Have Ss look at Pictures a and b...<br/>- Play audio twice...<br/>- Have Ss practice... | **1. Look, listen and repeat.**<br/>- Look at the pictures and get to know the characters...<br/>+ In picture a:<br/>...<br/>+ In picture b:<br/>...<br/>- Ss listen and repeat in chorus.<br/>- Ss work in pairs to practice. |
 | **Activity 3. Listen, point and say.**<br/>***Aims:** ...<br/>***Procedure:**<br/>***Structures:**<br/>- T introduces new structures:<br/>**A: ...**<br/>**B: ...** | **2. Listen, point and say.**<br/>- Ss look at the picture and answer.<br/>- Ss repeat to the structures. |
 | **3. Practice: (7’)**<br/>***Drill pictures**<br/>- Elicit and check comprehension...<br/>- Practise: Teacher - Ss, Group A - Group B, Pair work. | - Ss look, listen and repeat:<br/>+ Picture a: ...<br/>+ Picture b: ...<br/>- Pairs of Ss point at pictures and say. |
-| **4. Production: (6’)**<br/>**Activity 4. Let’s talk.**<br/>***Aims:** ...<br/>***Procedure:**<br/>- ... | **3. Let’s talk.**<br/>- Ss work in pairs to ask and answer with real facts... |
+| **4. Production: (6’)**<br/>**Activity 4. Let’s talk.**<br/>***Aims:** ...<br/>***Procedure:**<br/>- ... | **3. Let’s talk.**<br/>- Ss work in pairs to ask and answer with meaningful contexts... |
 | **5. Fun corner and wrap-up: (4’)**<br/>**Game: [Game name]**<br/>- ... | - Ss listen and play the game.<br/>Ex:<br/>A: ...<br/>B: ... |
 
 ## D. ADJUSTMENTS (if necessary):
@@ -802,10 +1046,10 @@ Hãy tạo bộ đề kiểm tra Ngữ văn hoàn chỉnh 5 phần theo Công v�
    PROMPT DÀNH CHO: SOẠN KẾ HOẠCH BÀI DẠY (GIÁO ÁN)
    Format chuẩn xác 100% theo mẫu văn bản KHBD thực tế của giáo viên:
    - Áp dụng duy nhất Bộ sách Kết nối tri thức với cuộc sống
-   - Tích hợp Khung năng lực số (Thông tư 02/2025/TT-BGDĐT, CV 3456/BGDĐT-GDPT)
-   - Tích hợp Khung nội dung giáo dục Trí tuệ nhân tạo cho học sinh phổ thông (Quyết định số 2422/QĐ-BGDĐT của Bộ GD&ĐT)
-   - Tích hợp Lồng ghép Giáo dục Quốc phòng và An ninh (Thông tư số 08/2024/TT-BGDĐT ngày 15/05/2024 của Bộ GD&ĐT)
-   - TỰ ĐỘNG GEN KÈM BỘ MÃ CHUẨN XÁC: NLS (VD: NLS 1.1.CB1a) & AI (VD: 4.A1.3; 4.C2.3)
+   - Tích hợp Khung năng lực số (TT 02/2025/TT-BGDĐT, CV 3456/BGDĐT-GDPT)
+     kèm Giáo dục An toàn mạng toàn diện (CV 6206/BGDĐT-GDPT: ATM1–ATM8)
+   - Tích hợp Khung nội dung giáo dục Trí tuệ nhân tạo (QĐ 2422/QĐ-BGDĐT, CV 5588/BGDĐT-GDPT)
+   - Tích hợp Lồng ghép Giáo dục Quốc phòng và An ninh (TT 08/2024/TT-BGDĐT)
    - Trình bày hoạt động dạy học dạng BẢNG 2 CỘT: HOẠT ĐỘNG CỦA GV | HOẠT ĐỘNG CỦA HS
    ========================================================================== */
 export const createLessonPlanPrompt = (data: LessonPlanFormData): string => {
@@ -822,38 +1066,22 @@ export const createLessonPlanPrompt = (data: LessonPlanFormData): string => {
   const classes = data.classesTaught || `${data.grade}A, ${data.grade}B, ${data.grade}C`;
   const periodText = data.periodNumber ? (data.periodNumber.startsWith('(') ? data.periodNumber : `(${data.periodNumber})`) : `(tiết 1)`;
 
-  const isNlsEnabled = Boolean(
-    (data.integrateNls ?? (data.integrateDigitalCompetence && data.digitalDomains && data.digitalDomains.length > 0)) &&
-    data.digitalDomains &&
-    data.digitalDomains.length > 0
-  );
+  const nlsCtx = buildNlsAndAtmContext(data);
+  const aiCtx = buildAi2422Context(data);
 
-  const isAiEnabled = Boolean(
-    data.integrateAi2422 === true &&
-    data.aiStrands &&
-    data.aiStrands.length > 0
-  );
-
+  const isNlsEnabled = nlsCtx.isNlsEnabled;
+  const isAtmEnabled = nlsCtx.isAtmEnabled;
+  const isAiEnabled = aiCtx.isAiEnabled;
   const isQpanEnabled = Boolean(
     data.integrateQpan08 === true &&
     data.qpanThemes &&
     data.qpanThemes.length > 0
   );
 
-  const selectedDomains = isNlsEnabled ? (data.digitalDomains || []) : [];
-  const domainCount = selectedDomains.length;
-  const domainNumberMatch = domainCount === 1 ? selectedDomains[0].match(/Miền\s*(\d+)/i) : null;
-  const singleDomainNumber = domainNumberMatch ? domainNumberMatch[1] : null;
-  const singleDomainPrefix = singleDomainNumber ? `NLS ${singleDomainNumber}.` : 'NLS ';
-
-  const aiStrandsText = isAiEnabled && data.aiStrands && data.aiStrands.length > 0
-    ? data.aiStrands.join('; ')
-    : '';
-
-  const hasSelectedAiTools = Boolean(isAiEnabled && data.suggestedAiTools && data.suggestedAiTools.length > 0);
-  const suggestedToolsText = hasSelectedAiTools
-    ? (data.suggestedAiTools || []).join(', ')
-    : '';
+  const selectedDomains = nlsCtx.selectedDomains;
+  const domainCount = nlsCtx.domainCount;
+  const hasSelectedAiTools = aiCtx.hasSelectedAiTools;
+  const suggestedToolsText = aiCtx.suggestedToolsText;
 
   const qpanThemesText = isQpanEnabled && data.qpanThemes && data.qpanThemes.length > 0
     ? data.qpanThemes.join('; ')
@@ -863,60 +1091,99 @@ export const createLessonPlanPrompt = (data: LessonPlanFormData): string => {
     ? data.qpanMethods.join(', ')
     : 'Quan sát tranh ảnh tư liệu, liên hệ thực tế';
 
+  const section3Heading = (() => {
+    if (isNlsEnabled && isAtmEnabled && isAiEnabled) {
+      return '### 3. Năng lực số, An toàn mạng (TT 02/2025, CV 3456 & CV 6206) & Giáo dục Trí tuệ nhân tạo (QĐ 2422 & CV 5588)';
+    }
+    if (isNlsEnabled && isAtmEnabled) {
+      return '### 3. Năng lực số & Giáo dục An toàn mạng (theo TT 02/2025, CV 3456 & CV 6206)';
+    }
+    if (isNlsEnabled && isAiEnabled) {
+      return '### 3. Năng lực số (TT 02/2025 & CV 3456) & Giáo dục Trí tuệ nhân tạo (QĐ 2422 & CV 5588)';
+    }
+    if (isNlsEnabled) {
+      return '### 3. Năng lực số (theo Thông tư 02/2025/TT-BGDĐT & CV 3456/BGDĐT-GDPT)';
+    }
+    if (isAiEnabled) {
+      return '### 3. Giáo dục Trí tuệ nhân tạo (theo QĐ 2422/QĐ-BGDĐT & CV 5588/BGDĐT-GDPT)';
+    }
+    return '';
+  })();
+
+  const atmNotationInstruction = nlsCtx.isInformatics
+    ? `Quy ước ghi mã đối với Môn Tin học (theo Tài liệu tập huấn Bộ GDĐT): \`[[B]ATMx – Mã chỉ báo NLS]\` (nhóm bắt buộc ATM1–6, ATM8) hoặc \`[[KK]ATM7 – Mã chỉ báo NLS]\` (nhóm khuyến khích ATM7). Ví dụ hợp lệ cho bài này: \`[${nlsCtx.exampleCombinedCode}]\`.`
+    : `Quy ước ghi mã đối với các môn học & HĐGD (theo Tài liệu tập huấn Bộ GDĐT): \`[Mã chỉ báo NLS – ATMx]\` (neo ATM vào đúng mã chỉ báo TT 02/2025 & CV 3456). Ví dụ hợp lệ cho bài này: \`[${nlsCtx.exampleCombinedCode}]\`.`;
+
   return `
 Bạn là một chuyên gia sư phạm tiểu học và phổ thông tại Việt Nam, am hiểu sâu sắc về:
 1. Bộ sách giáo khoa **Kết nối tri thức với cuộc sống**.
-2. **Chương trình Giáo dục phổ thông 2018 (GDPT 2018)**.${isNlsEnabled ? `
-3. **Thông tư số 02/2025/TT-BGDĐT** (Khung năng lực số) & **Công văn số 3456/BGDĐT-GDPT** (Hướng dẫn triển khai giáo dục năng lực số).` : ''}${isAiEnabled ? `
-4. **Quyết định số 2422/QĐ-BGDĐT của Bộ GD&ĐT** (Khung nội dung giáo dục Trí tuệ nhân tạo AI cho học sinh phổ thông).` : ''}${isQpanEnabled ? `
-5. **Thông tư số 08/2024/TT-BGDĐT ngày 15/05/2024 của Bộ GD&ĐT** (Hướng dẫn lồng ghép nội dung giáo dục quốc phòng và an ninh trong trường phổ thông).` : ''}
+2. **Chương trình Giáo dục phổ thông 2018 (GDPT 2018)**${nlsCtx.isPrimary ? ', **Công văn 2345/BGDĐT-GDTH** và **Thông tư 27/2020/TT-BGDĐT** (đánh giá HS Tiểu học)' : ' và **Công văn 5512/BGDĐT-GDTrH**'}.${isNlsEnabled ? `
+3. **Thông tư số 02/2025/TT-BGDĐT (24/01/2025)** (Khung năng lực số cho người học) & **Công văn số 3456/BGDĐT-GDPT (27/6/2025)** (Hướng dẫn triển khai Khung NLS cho HS phổ thông – mức chuẩn cho ${data.grade}: **${nlsCtx.levelCode}**).` : ''}${isAtmEnabled ? `
+4. **Công văn số 6206/BGDĐT-GDPT (14/9/2026)** (Hướng dẫn triển khai Giáo dục An toàn mạng toàn diện năm học 2026–2027, 08 nhóm nội dung ATM1–ATM8 neo vào chỉ báo NLS TT 02/2025), **Luật An ninh mạng 116/2025/QH15**, **Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15** và **Nghị định 356/2025/NĐ-CP**.` : ''}${isAiEnabled ? `
+5. **Quyết định số 2422/QĐ-BGDĐT (18/8/2026)** (Khung nội dung giáo dục Trí tuệ nhân tạo cho HS phổ thông) & **Công văn số 5588/BGDĐT-GDPT (19/8/2026)** (Hướng dẫn triển khai giáo dục AI từ năm học 2026–2027).` : ''}${isQpanEnabled ? `
+6. **Thông tư số 08/2024/TT-BGDĐT (15/5/2024)** (Hướng dẫn lồng ghép nội dung giáo dục quốc phòng và an ninh trong trường phổ thông).` : ''}
 
 Nhiệm vụ của bạn là soạn một **KẾ HOẠCH BÀI DẠY (KHBD / GIÁO ÁN)** hoàn chỉnh, chi tiết, chuyên nghiệp theo **ĐÚNG FORMAT ĐỊNH DẠNG MẪU VĂN BẢN THỰC TẾ** sau đây:
 
 **QUY TẮC BẮT BUỘC VỀ NỘI DUNG TÍCH HỢP (TUÂN THỦ 100% - CHỌN GÌ RA ĐÓ, CHỌN 1 CHỈ XUẤT HIỆN ĐÚNG 1):**
 
-${isNlsEnabled ? `✅ **NĂNG LỰC SỐ (TT 02/2025/TT-BGDĐT): [ĐƯỢC BẬT - SỐ MIỀN: ${domainCount}]**
-- Danh sách miền NLS người dùng chọn: ${selectedDomains.join('; ')}.
-${domainCount === 1 ? `⚠️ ⚠️ ⚠️ QUY TẮC SỐNG CÒN - CHỌN 1 MIỀN CHỈ XUẤT HIỆN ĐÚNG 1 MIỀN:
+${isNlsEnabled ? `✅ **NĂNG LỰC SỐ (TT 02/2025/TT-BGDĐT & CV 3456/BGDĐT-GDPT): [ĐƯỢC BẬT - SỐ MIỀN: ${domainCount} - MỨC CHUẨN: ${nlsCtx.levelCode}]**
+- Khối lớp ${data.grade} tương ứng **${nlsCtx.levelLabel}**. BẮT BUỘC dùng đúng hậu tố mức **${nlsCtx.levelCode}** (TUYỆT ĐỐI KHÔNG dùng sai bậc lớp khác, ví dụ Tiểu học không dùng TC1/TC2/NC1; Lớp 1–3 không dùng CB2 và KHÔNG dùng mã 6.1.CB1).
+- Mỗi tiết học chỉ nên tích hợp tinh gọn **1–2 chỉ báo** thật sự gắn với bài học (tránh quá tải).
+- Danh sách miền NLS & BỘ MÃ CHỈ BÁO HỢP LỆ DUY NHẤT ĐƯỢC PHÉP DÙNG:
+${nlsCtx.validNlsCatalogText}
+${domainCount === 1 ? `⚠️ QUY TẮC SỐNG CÒN - CHỌN 1 MIỀN CHỈ XUẤT HIỆN ĐÚNG 1 MIỀN:
 - Người dùng CHỈ CHỌN DUY NHẤT 1 MIỀN: "${selectedDomains[0]}".
-- KẾT QUẢ GIÁO ÁN BẮT BUỘC CHỈ ĐƯỢC PHÉP XUẤT HIỆN DUY NHẤT 1 MIỀN NÀY!
-- TUYỆT ĐỐI CẤM KHÔNG ĐƯỢC XUẤT HIỆN MIỀN THỨ 2 HOẶC BẤT KỲ MIỀN NÀO KHÁC!
-- Bộ mã NLS phân bổ trong bài CHỈ ĐƯỢC MANG TIỀN TỐ CỦA MIỀN NÀY (${singleDomainPrefix}..., ví dụ: ${singleDomainPrefix}1.CB1a). CẤM sinh mã NLS của các miền khác!` : `- Chỉ phân bổ bộ mã NLS thuộc đúng ${domainCount} miền đã chọn (${selectedDomains.join(', ')}). Tuyệt đối không sinh thêm miền nào ngoài danh sách!`}` : `❌ **NĂNG LỰC SỐ (TT 02/2025/TT-BGDĐT): [ĐÃ TẮT HOÀN TOÀN]**
-- TUYỆT ĐỐI KHÔNG tạo mục Năng lực số, KHÔNG sinh bất kỳ mã NLS nào, KHÔNG nhắc đến Thông tư 02/2025 trong toàn bộ giáo án.`}
+- KẾT QUẢ GIÁO ÁN BẮT BUỘC CHỈ ĐƯỢC PHÉP XUẤT HIỆN DUY NHẤT 1 MIỀN NÀY với tiền tố \`${nlsCtx.singleDomainPrefix}\` ở mức \`${nlsCtx.levelCode}\`! TUYỆT ĐỐI CẤM sinh mã của miền khác!` : `- Chỉ sử dụng mã chỉ báo thuộc đúng ${domainCount} miền đã chọn ở trên. TUYỆT ĐỐI không sinh thêm miền ngoài danh sách!`}` : `❌ **NĂNG LỰC SỐ (TT 02/2025 & CV 3456): [ĐÃ TẮT HOÀN TOÀN]**
+- TUYỆT ĐỐI KHÔNG tạo mục Năng lực số, KHÔNG sinh bất kỳ mã NLS nào (như 1.1.CB1a), KHÔNG nhắc đến Thông tư 02/2025 hay CV 3456 trong toàn bộ giáo án.`}
 
-${isAiEnabled ? `✅ **GIÁO DỤC TRÍ TUỆ NHÂN TẠO (QĐ 2422/QĐ-BGDĐT): [ĐƯỢC BẬT]**
-- Mạch kiến thức đã chọn: ${aiStrandsText}.
-${hasSelectedAiTools ? `- Công cụ AI sư phạm đề xuất đã chọn: ${suggestedToolsText}. Tự động đưa các công cụ này vào Đồ dùng dạy học và tiến trình.` : `⚠️ CÔNG CỤ AI SƯ PHẠM ĐỀ XUẤT: NGƯỜI DÙNG KHÔNG CHỌN BẤT KỲ CÔNG CỤ NÀO! TUYỆT ĐỐI CẤM KHÔNG ĐƯỢC TỰ BỊA HOẶC NÊU BẤT KỲ TÊN CÔNG CỤ AI CỤ THỂ NÀO (như Canva, AutoDraw, QuickDraw, Teachable Machine, ChatGPT, Gemini, v.v.) trong Đồ dùng dạy học hay bất kỳ mục nào của giáo án!`}
-- Tự động tạo mục Giáo dục Trí tuệ nhân tạo và phân bổ mã AI chuẩn hóa (Ví dụ: Mã 4.A1.3; 4.C2.3).` : `❌ **GIÁO DỤC TRÍ TUỆ NHÂN TẠO (QĐ 2422/QĐ-BGDĐT): [ĐÃ TẮT HOÀN TOÀN]**
-- TUYỆT ĐỐI KHÔNG tạo mục Giáo dục AI, KHÔNG sinh bất kỳ mã AI nào, KHÔNG nhắc đến Quyết định 2422, KHÔNG nhắc đến chữ "AI" hay "Trí tuệ nhân tạo", KHÔNG đưa bất kỳ công cụ AI nào vào giáo án.`}
+${isAtmEnabled ? `✅ **GIÁO DỤC AN TOÀN MẠNG TOÀN DIỆN – ATM (CV 6206/BGDĐT-GDPT, KÈM THEO NLS): [ĐƯỢC BẬT - ${nlsCtx.selectedAtmObjs.length} NHÓM]**
+- Nguyên tắc cốt lõi (CV 6206): ATM KHÔNG phải khung năng lực tách rời mà được **neo trực tiếp vào chỉ báo NLS (TT 02/2025 & CV 3456)**; chỉ tích hợp đúng các nhóm ATM người dùng đã chọn dưới đây (TUYỆT ĐỐI không tự thêm nhóm ATM khác):
+${nlsCtx.atmDetailsText}
+- ${atmNotationInstruction}
+- **Quy tắc An toàn tâm lí & Bảo vệ dữ liệu cá nhân (Luật 91/2025/QH15 & NĐ 356/2025/NĐ-CP):**
+  + BẮT BUỘC dùng nhân vật/tình huống giả định (An, Minh, Lan, Nam...), TUYỆT ĐỐI KHÔNG yêu cầu HS công khai thông tin cá nhân thật (địa chỉ nhà, SĐT, mật khẩu, ảnh riêng tư) hoặc trải nghiệm tổn thương thật trước lớp; không gây sốc/dọa nạt, không đổ lỗi cho HS.
+  ${nlsCtx.isPrimary ? `+ Ở Tiểu học: HS KHÔNG tự tạo tài khoản cá nhân; ưu tiên thiết bị dùng chung có GV hướng dẫn hoặc hoạt động không dùng thiết bị (thẻ tình huống, đóng vai, kể chuyện, trò chơi); đánh giá thường xuyên theo TT 27/2020/TT-BGDĐT (không kiểm tra/chấm điểm riêng).` : `+ Đánh giá quá trình thông qua xử lí tình huống và thực hành an toàn, không phát sinh đầu điểm riêng.`}` : `❌ **GIÁO DỤC AN TOÀN MẠNG TOÀN DIỆN – ATM (CV 6206): [ĐÃ TẮT HOÀN TOÀN]**
+- TUYỆT ĐỐI KHÔNG gắn mã ATM (ATM1–ATM8), KHÔNG ghi \`[B]ATM\`, \`[KK]ATM\`, KHÔNG nhắc đến Công văn 6206/BGDĐT-GDPT hay giáo dục an toàn mạng ATM trong toàn bộ giáo án.`}
+
+${isAiEnabled ? `✅ **GIÁO DỤC TRÍ TUỆ NHÂN TẠO (QĐ 2422/QĐ-BGDĐT & CV 5588/BGDĐT-GDPT): [ĐƯỢC BẬT]**
+- Mạch nội dung đã chọn: ${aiCtx.aiStrandsText}.
+- **BẢNG MÃ YCCĐ CHÍNH THỨC CHO ${data.grade.toUpperCase()} THEO PHỤ LỤC QĐ 2422 (CHỈ ĐƯỢC CHỌN MÃ TRONG DANH SÁCH NÀY, TUYỆT ĐỐI KHÔNG TỰ BỊA MÃ KHÔNG TỒN TẠI):**
+${aiCtx.validAiCatalogText}
+- **Nguyên tắc triển khai lồng ghép theo QĐ 2422 & CV 5588:**
+  + Lồng ghép tự nhiên giúp củng cố nội dung giáo dục AI mà KHÔNG làm tăng YCCĐ của môn học, KHÔNG tổ chức bài kiểm tra hay đầu điểm riêng.
+  + Mã mở rộng (chứa \`MR\`) là tùy chọn, ưu tiên sử dụng mã cốt lõi của đúng lớp ${data.grade}.
+  + Tránh nhân hóa gây hiểu lầm: nhấn mạnh AI là công cụ do con người tạo ra, không có cảm xúc/ý thức như con người; con người làm chủ quyết định và chịu trách nhiệm.
+  ${nlsCtx.isPrimary ? `+ Cấp Tiểu học: ưu tiên trải nghiệm trực quan/không dùng thiết bị hoặc trên thiết bị dùng chung do GV điều khiển; HS không tự lập tài khoản và không đưa ảnh khuôn mặt/giọng nói/dữ liệu cá nhân vào công cụ AI.` : ''}
+${hasSelectedAiTools ? `- Công cụ AI sư phạm đề xuất đã chọn: **${suggestedToolsText}**. Chỉ đưa đúng các công cụ này vào Đồ dùng dạy học và tiến trình.` : `- ⚠️ CÔNG CỤ AI SƯ PHẠM ĐỀ XUẤT: NGƯỜI DÙNG KHÔNG CHỌN BẤT KỲ CÔNG CỤ NÀO! TUYỆT ĐỐI CẤM KHÔNG ĐƯỢC TỰ BỊA HOẶC NÊU BẤT KỲ TÊN CÔNG CỤ AI CỤ THỂ NÀO (như Canva, AutoDraw, Quick, Draw!, Teachable Machine, ML for Kids, ChatGPT, Gemini, v.v.) trong Đồ dùng dạy học hay bất kỳ mục nào của giáo án!`}` : `❌ **GIÁO DỤC TRÍ TUỆ NHÂN TẠO (QĐ 2422 & CV 5588): [ĐÃ TẮT HOÀN TOÀN]**
+- TUYỆT ĐỐI KHÔNG tạo mục Giáo dục AI, KHÔNG sinh bất kỳ mã AI nào (như 4.A1.1, 4.C2.1), KHÔNG nhắc đến Quyết định 2422, Công văn 5588, chữ "AI" hay "Trí tuệ nhân tạo", KHÔNG đưa bất kỳ công cụ AI nào vào giáo án.`}
 
 ${isQpanEnabled ? `✅ **LỒNG GHÉP GIÁO DỤC QUỐC PHÒNG VÀ AN NINH (TT 08/2024/TT-BGDĐT): [ĐƯỢC BẬT]**
-- Lồng ghép GDQP&AN vào Phẩm chất yêu nước (Mục I.4), Đồ dùng dạy học (Mục II) và Hoạt động dạy học (Mục III).
+- Lồng ghép GDQP&AN vào Phẩm chất yêu nước (Mục I), Đồ dùng dạy học (Mục II) và Hoạt động dạy học (Mục III).
 - Chủ đề lồng ghép: ${qpanThemesText}
 - Phương pháp: ${qpanMethodsText}` : `❌ **LỒNG GHÉP GIÁO DỤC QUỐC PHÒNG VÀ AN NINH (TT 08/2024/TT-BGDĐT): [ĐÃ TẮT HOÀN TOÀN]**
 - TUYỆT ĐỐI KHÔNG lồng ghép GDQP&AN, KHÔNG đề cập Thông tư 08/2024/TT-BGDĐT, KHÔNG nhắc đến "quốc phòng", "an ninh", "quân đội", "công an", "chủ quyền biển đảo" trong bất kỳ mục nào của giáo án.`}
 
-**QUY TẮC TÁCH BIỆT RÕ RÀNG GIỮA NĂNG LỰC SỐ VÀ GIÁO DỤC AI:**
-${isNlsEnabled && !isAiEnabled ? `🔴 CHỈ CHỌN NĂNG LỰC SỐ, KHÔNG CHỌN AI:
-- Trong giáo án CHỈ CÓ mục Năng lực số (TT 02/2025).
-- TIÊU ĐỀ MỤC BẮT BUỘC LÀ: "### 3. Năng lực số (theo Thông tư 02/2025/TT-BGDĐT)"
-- TUYỆT ĐỐI CẤM ghi "Năng lực số & Giáo dục Trí tuệ nhân tạo (AI)"! CẤM nhắc tới AI hoặc QĐ 2422!` : ''}${!isNlsEnabled && isAiEnabled ? `🔴 CHỈ CHỌN GIÁO DỤC AI, KHÔNG CHỌN NĂNG LỰC SỐ:
-- Trong giáo án CHỈ CÓ mục Giáo dục Trí tuệ nhân tạo (QĐ 2422).
-- TIÊU ĐỀ MỤC BẮT BUỘC LÀ: "### 3. Giáo dục Trí tuệ nhân tạo (theo Quyết định 2422/QĐ-BGDĐT)"
-- TUYỆT ĐỐI CẤM ghi "Năng lực số & Giáo dục Trí tuệ nhân tạo (AI)"! CẤM nhắc tới NLS, TT 02/2025 hay mã NLS!` : ''}${!isNlsEnabled && !isAiEnabled ? `🔴 CẢ NLS VÀ AI ĐỀU KHÔNG CHỌN:
-- TUYỆT ĐỐI KHÔNG CÓ MỤC 3 VỀ NLS HAY AI! Chuyển thẳng sang: "### 3. Phẩm chất".` : ''}
+**QUY TẮC TÁCH BIỆT RÕ RÀNG CÁC MỤC TÍCH HỢP:**
+${section3Heading ? `- TIÊU ĐỀ MỤC 3 TRONG PHẦN I BẮT BUỘC LÀ CHÍNH XÁC: \`${section3Heading}\`` : `- CẢ NLS VÀ AI ĐỀU TẮT: TUYỆT ĐỐI KHÔNG CÓ MỤC 3 VỀ NLS, ATM HAY AI! Chuyển thẳng sang: \`### 3. Phẩm chất\`.`}
+${isNlsEnabled && !isAiEnabled ? `- Giáo dục AI đang TẮT: TUYỆT ĐỐI CẤM nhắc đến AI, QĐ 2422 hay CV 5588 trong tiêu đề và toàn bộ nội dung!` : ''}${!isNlsEnabled && isAiEnabled ? `- Năng lực số & ATM đang TẮT: TUYỆT ĐỐI CẤM nhắc đến NLS, TT 02/2025, CV 3456, ATM hay CV 6206 trong tiêu đề và toàn bộ nội dung!` : ''}
 
-**QUY TẮC BẮT BUỘC VỀ PHẦN TÍCH HỢP (GỌN GÀNG, SÚC TÍCH - CHỈ HIỆN MÃ TÍCH HỢP KÈM BIỆN PHÁP CỦA GIÁO VIÊN):**
+**QUY TẮC BẮT BUỘC VỀ TRÌNH BÀY PHẦN TÍCH HỢP (GỌN GÀNG, SÚC TÍCH - CHỈ HIỆN MÃ TÍCH HỢP KÈM BIỆN PHÁP CỦA GIÁO VIÊN):**
 ⚠️ TUYỆT ĐỐI TUÂN THỦ (TRÁNH DÀI DÒNG):
 - KHÔNG viết dài dòng, KHÔNG tạo các mục con rườm rà (TUYỆT ĐỐI KHÔNG chia các gạch đầu dòng con như "Hoạt động của HS", "Địa chỉ tích hợp", KHÔNG viết đoạn văn dẫn dắt dài dòng).
-- CHỈ CẦN HIỆN: **Mã tích hợp kèm biện pháp của giáo viên** phù hợp trực tiếp với nội dung bài học "${data.lessonName}".
+- CHỈ CẦN HIỆN: **Mã tích hợp chính thức kèm biện pháp của giáo viên** gắn trực tiếp với bài học "${data.lessonName}".
 - Mỗi mã tích hợp trình bày GỌN GÀNG trên DUY NHẤT 1 gạch đầu dòng theo mẫu:
-  \`- **[Mã tích hợp] - Biện pháp của GV:** [Nội dung biện pháp sư phạm của GV gắn với bài học - ngắn gọn, súc tích 1-2 câu]\`
-
-VÀ TRONG BẢNG TIẾN TRÌNH DẠY HỌC (MỤC III):
-- Tại mỗi hoạt động tương ứng (Khởi động, Khám phá, Luyện tập, Vận dụng), chỉ cần ghi gọn gàng tag mã kèm việc làm ngắn gọn của GV: \`[NLS 1.1]\`, \`[Mã 4.C1.2]\`, \`[Lồng ghép GDQP&AN]\` một cách súc tích!
+  \`- **[Mã tích hợp] - Biện pháp của GV:** [Biện pháp sư phạm cụ thể của GV gắn trực tiếp với bài học "${data.lessonName}" — ngắn gọn, súc tích 1–2 câu]\`
+- TRONG BẢNG TIẾN TRÌNH DẠY HỌC (MỤC III): Tại hoạt động tương ứng, chỉ gắn gọn gàng tag mã chuẩn kèm việc làm ngắn gọn của GV (ví dụ: ${[
+    isNlsEnabled ? `\`[${nlsCtx.exampleCombinedCode}]\`` : '',
+    isAiEnabled ? `\`[Mã ${aiCtx.exampleAiCode}]\`` : '',
+    isQpanEnabled ? `\`[Lồng ghép GDQP&AN]\`` : '',
+  ].filter(Boolean).join(', ') || 'không gắn tag tích hợp vì đã tắt'}).
 
 **BỘ SÁCH ÁP DỤNG:** DUY NHẤT bộ sách **Kết nối tri thức với cuộc sống**.
+**NỘI DUNG BÀI HỌC / GHI CHÚ CỦA GIÁO VIÊN:** ${data.knowledgeContent || `Bám sát nội dung bài "${data.lessonName}" trong SGK ${data.subject} ${data.grade} – Kết nối tri thức với cuộc sống.`}
+**PHƯƠNG PHÁP DẠY HỌC ƯU TIÊN:** ${data.pedagogicalMethod || 'Dạy học khám phá và giải quyết vấn đề'}
+**YÊU CẦU BỔ SUNG:** ${data.additionalRequirements || 'Không có'}
 
 ---
 **CẤU TRÚC VÀ ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (TUÂN THỦ 100% CẤU TRÚC SAU):**
@@ -941,74 +1208,60 @@ ${data.themeName ? `${data.themeName.toUpperCase()}\n` : ''}BÀI: ${data.lessonN
 - Năng lực giải quyết vấn đề và sáng tạo: (Mô tả hành vi phát hiện và đề xuất giải pháp).
 - Năng lực giao tiếp và hợp tác: (Mô tả hành vi làm việc nhóm, chia sẻ, lắng nghe bạn bè).
 ${(() => {
-  if (isNlsEnabled && isAiEnabled) {
-    return `### 3. Năng lực số & Giáo dục Trí tuệ nhân tạo (AI)
-- **[${singleDomainPrefix}1.1] - Biện pháp của GV:** Chuẩn bị và trình chiếu hình ảnh, bảng dữ liệu/video số về bài học "${data.lessonName}" trên máy chiếu/màn hình, hướng dẫn học sinh quan sát, định vị và trích xuất thông tin cần thiết.
-${domainCount > 1 ? `- **[NLS 4.3] - Biện pháp của GV:** Thiết kế tình huống thực tế về sử dụng dữ liệu số, hướng dẫn học sinh tôn trọng bản quyền, ghi rõ nguồn học liệu và có ý thức bảo vệ sản phẩm số.` : ''}
-- **[Mã 4.C1.2] - Biện pháp của GV:** Giới thiệu tình huống/hình ảnh trực quan ${hasSelectedAiTools ? `từ công cụ (${suggestedToolsText}) ` : ''}minh họa cách công nghệ/AI hỗ trợ xử lý dữ liệu cho bài học "${data.lessonName}", định hướng học sinh ý thức con người làm chủ công nghệ.
-### 4. Phẩm chất`;
-  } else if (isNlsEnabled) {
-    return `### 3. Năng lực số (theo Thông tư 02/2025/TT-BGDĐT)
-- **[${singleDomainPrefix}1.1] - Biện pháp của GV:** Chuẩn bị và trình chiếu hình ảnh, dữ liệu số về bài học "${data.lessonName}" trên tivi/máy chiếu, hướng dẫn học sinh quan sát và khai thác thông tin trọng tâm.
-${domainCount > 1 ? `- **[NLS 4.3] - Biện pháp của GV:** Hướng dẫn học sinh văn hóa sử dụng thiết bị, bảo quản học liệu số và tôn trọng sản phẩm của bạn bè trong học tập.` : ''}
-*(CHÚ Ý BẮT BUỘC: Giáo dục AI đang tắt, TUYỆT ĐỐI KHÔNG có dòng nào về AI hay QĐ 2422)*
-### 4. Phẩm chất`;
-  } else if (isAiEnabled) {
-    return `### 3. Giáo dục Trí tuệ nhân tạo (theo Quyết định 2422/QĐ-BGDĐT)
-- **[Mã 4.C1.2] - Biện pháp của GV:** Giới thiệu tình huống/hình ảnh trực quan ${hasSelectedAiTools ? `từ công cụ (${suggestedToolsText}) ` : ''}minh họa ứng dụng AI hỗ trợ bài học "${data.lessonName}", định hướng học sinh hiểu AI là công cụ hỗ trợ và con người luôn giữ quyền quyết định.${!hasSelectedAiTools ? ' (LƯU Ý: Người dùng KHÔNG chọn công cụ AI cụ thể nào, TUYỆT ĐỐI KHÔNG tự thêm tên công cụ như Canva, AutoDraw...)' : ''}
-*(CHÚ Ý BẮT BUỘC: Năng lực số đang tắt, TUYỆT ĐỐI KHÔNG có dòng nào về NLS hay TT 02/2025)*
-### 4. Phẩm chất`;
-  } else {
+  if (!isNlsEnabled && !isAiEnabled) {
     return `### 3. Phẩm chất`;
   }
+  const lines: string[] = [section3Heading];
+  if (isNlsEnabled) {
+    lines.push(
+      `- **[${nlsCtx.exampleCombinedCode}] - Biện pháp của GV:** [Biện pháp sư phạm cụ thể của GV gắn trực tiếp với bài "${data.lessonName}" theo đúng miền NLS${isAtmEnabled ? ' và nhóm ATM' : ''} đã chọn, 1–2 câu súc tích].`
+    );
+    if (nlsCtx.secondExampleCombinedCode) {
+      lines.push(
+        `- **[${nlsCtx.secondExampleCombinedCode}] - Biện pháp của GV:** [Biện pháp sư phạm cụ thể thứ 2 nếu phù hợp với bài học "${data.lessonName}", tối đa 1–2 chỉ báo/tiết].`
+      );
+    }
+  }
+  if (isAiEnabled) {
+    lines.push(
+      `- **[Mã ${aiCtx.exampleAiCode}] - Biện pháp của GV:** [Biện pháp sư phạm cụ thể của GV gắn với bài "${data.lessonName}"${hasSelectedAiTools ? ` có sử dụng (${suggestedToolsText})` : ''}, tuân thủ QĐ 2422 & CV 5588, nhấn mạnh con người làm chủ, 1–2 câu súc tích].`
+    );
+  }
+  lines.push('### 4. Phẩm chất');
+  return lines.join('\n');
 })()}
 - Phẩm chất yêu nước: Tự hào về truyền thống tốt đẹp của quê hương, đất nước${isQpanEnabled ? `; **[Lồng ghép GDQP&AN - Biện pháp của GV]**: GV khéo léo liên hệ kiến thức bài học "${data.lessonName}" với truyền thống yêu nước, lòng biết ơn người có công, tự hào về Quân đội nhân dân, Công an nhân dân hoặc ý thức giữ gìn an ninh trường học` : '; có ý thức giữ gìn, bảo vệ các giá trị văn hóa và môi trường xung quanh'}.
 - Phẩm chất chăm chỉ: Tích cực tham gia vào các hoạt động học tập, hoàn thành nhiệm vụ được giao.
-- Phẩm chất trách nhiệm: Có ý thức bảo quản thiết bị, đồ dùng học tập; sử dụng công nghệ an toàn; có ý thức chấp hành kỷ luật, nội quy trường lớp và quy định của pháp luật.
+- Phẩm chất trách nhiệm: Có ý thức bảo quản thiết bị, đồ dùng học tập; tôn trọng nội quy trường lớp và quy định chung.
 
 ## II. ĐỒ DÙNG DẠY HỌC
-- **Giáo viên chuẩn bị:** Giáo án điện tử PowerPoint, máy tính, máy chiếu, thiết bị dạy học, trò chơi học tập (Quizizz/blooket...)${isAiEnabled && hasSelectedAiTools ? `, công cụ AI minh họa (${suggestedToolsText})` : ''}${isQpanEnabled ? `, tư liệu/hình ảnh/video lồng ghép GDQP&AN (theo TT 08/2024/TT-BGDĐT: ${qpanMethodsText})` : ''}, phiếu học tập.
-- **Học sinh chuẩn bị:** Sách giáo khoa Kết nối tri thức với cuộc sống, vở ghi bài, bút, nháp...
+- **Giáo viên chuẩn bị:** Kế hoạch bài dạy, bài giảng điện tử, máy tính, tivi/máy chiếu, học liệu trực quan/phiếu học tập${isAtmEnabled ? ', thẻ tình huống giả định (nhân vật An/Minh/Lan) minh họa an toàn mạng' : ''}${isAiEnabled && hasSelectedAiTools ? `, công cụ AI minh họa (${suggestedToolsText})` : ''}${isQpanEnabled ? `, tư liệu/hình ảnh/video lồng ghép GDQP&AN (theo TT 08/2024/TT-BGDĐT: ${qpanMethodsText})` : ''}.
+- **Học sinh chuẩn bị:** Sách giáo khoa Kết nối tri thức với cuộc sống, vở ghi bài, bút, đồ dùng học tập.
 
 ## III. HOẠT ĐỘNG DẠY HỌC
 (BẮT BUỘC TRÌNH BÀY DƯỚI DẠNG BẢNG MARKDOWN 2 CỘT CHUẨN XÁC NHƯ SAU:)
 
 | HOẠT ĐỘNG CỦA GIÁO VIÊN | HOẠT ĐỘNG CỦA HỌC SINH |
 | :--- | :--- |
-| **1. Khởi động, kết nối.**<br/>- Ổn định nền nếp lớp.<br/>- GV tổ chức trò chơi hoặc tình huống khởi động: [Nêu tên trò chơi/tình huống hấp dẫn liên quan trực tiếp đến bài học ${data.lessonName}].<br/>${(() => {
-  if (isAiEnabled) {
-    return `- **[Mã AI tương ứng - Gợi mở công nghệ]**: GV trình chiếu hình ảnh/câu đố tương tác do công nghệ gợi ý, dẫn dắt học sinh nhận biết ứng dụng thực tế của bài học.<br/>`;
-  }
-  return '';
-})()}- GV nhận xét, tuyên dương và dẫn dắt vào bài mới: [Lời dẫn dắt sư phạm cụ thể của bài học]. | - Lớp trưởng báo cáo sĩ số.<br/>- HS tích cực tham gia trò chơi, chú ý quan sát và xung phong trả lời câu hỏi.<br/>- HS lắng nghe GV nhận xét và hào hứng bước vào bài học mới. |
-| **2. Hình thành kiến thức mới / Khám phá**<br/>**2.1. [Tên hoạt động khám phá 1 gắn chặt với bài học ${data.lessonName}]**<br/>- GV giao nhiệm vụ học tập: [Mô tả chi tiết nhiệm vụ và câu hỏi thảo luận về kiến thức bài học ${data.lessonName}].<br/>${(() => {
-  if (isNlsEnabled) {
-    return `- **[${singleDomainPrefix}1.1 - Khai thác thông tin số]**: GV trình chiếu dữ liệu/hình ảnh/bảng số liệu học liệu số của bài học lên màn hình chiếu, hướng dẫn học sinh các bước quan sát và trích xuất dữ liệu trọng tâm.<br/>`;
-  }
-  return '';
-})()}- GV quan sát các nhóm thảo luận, kịp thời giúp đỡ học sinh.<br/>- GV cùng học sinh nhận xét, chốt kiến thức cốt lõi: [Nêu rõ kiến thức chốt cần ghi nhớ]. | - HS đọc yêu cầu nhiệm vụ và quan sát ngữ liệu trong SGK kết hợp màn chiếu.<br/>${(() => {
-  if (isNlsEnabled) {
-    return `- **[${singleDomainPrefix}1.1 - Thao tác với dữ liệu số]**: HS quan sát hình ảnh/bảng dữ liệu số, phân tích và trích xuất các thông tin cần thiết của bài học, ghi chép vào phiếu học tập nhóm.<br/>`;
-  }
-  return '';
-})()}- Đại diện nhóm báo cáo kết quả thảo luận.<br/>- Các nhóm khác lắng nghe, nhận xét và bổ sung.<br/>- HS ghi nhớ kiến thức trọng tâm của bài vào vở. |
-| **2.2. [Tên hoạt động khám phá 2 / Mở rộng kiến thức bài học]**<br/>- GV nêu câu hỏi/nhiệm vụ tìm hiểu tiếp theo mở rộng kiến thức bài học...<br/>${isQpanEnabled ? `- **[Lồng ghép GDQP&AN theo Thông tư 08/2024/TT-BGDĐT]**: GV khéo léo liên hệ kiến thức bài học với tình yêu quê hương đất nước, hình ảnh bộ đội, công an, bảo vệ an ninh trật tự, chủ quyền biển đảo hoặc ý thức giữ gìn kỷ luật học đường.<br/>` : ''}- GV nhận xét chung, tuyên dương và chốt kiến thức. | - HS đọc yêu cầu, quan sát và trao đổi nhóm đôi để suy nghĩ câu trả lời.<br/>- Đại diện HS trình bày kết quả, nhóm khác nhận xét.<br/>${isQpanEnabled ? `- HS bày tỏ tình cảm tự hào, ý thức kỷ luật học đường và trách nhiệm giữ gìn an ninh trường lớp.<br/>` : ''}- HS lắng nghe, tự hào và chốt nội dung. |
-| **3. Luyện tập, thực hành**<br/>- GV giao các bài tập cụ thể trong SGK Kết nối tri thức: [Nêu rõ bài tập 1, bài tập 2 trong SGK của bài ${data.lessonName}].<br/>- Yêu cầu học sinh làm việc cá nhân / nhóm đôi để hoàn thành.<br/>${(() => {
-  if (isNlsEnabled) {
-    return `- **[${singleDomainPrefix}1.2 / NLS an toàn số]**: Hướng dẫn học sinh hoàn thành bài tập, giữ gìn phương tiện học tập và chia sẻ kết quả trung thực với bạn.<br/>`;
-  }
-  return '';
-})()}- GV quan sát, giúp đỡ học sinh gặp khó khăn.<br/>- GV nhận xét, chữa bài và tuyên dương học sinh làm tốt. | - HS nghe hướng dẫn của giáo viên làm bài tập.<br/>- HS thực hành làm bài tập vào vở hoặc phiếu bài tập.<br/>- Một số HS lên bảng trình bày hoặc chia sẻ kết quả trước lớp.<br/>- HS khác nhận xét bài làm của bạn, tự sửa bài vào vở. |
+| **1. Khởi động, kết nối.**<br/>- Ổn định nền nếp lớp.<br/>- GV tổ chức trò chơi hoặc tình huống khởi động: [Nêu tên trò chơi/tình huống hấp dẫn liên quan trực tiếp đến bài học ${data.lessonName}].<br/>${isAiEnabled ? `- **[Mã ${aiCtx.exampleAiCode}]**: GV nêu tình huống/hình ảnh gợi mở gắn với bài học (tuân thủ QĐ 2422 & CV 5588).<br/>` : ''}- GV nhận xét, tuyên dương và dẫn dắt vào bài mới: [Lời dẫn dắt sư phạm cụ thể của bài học]. | - Lớp trưởng báo cáo sĩ số.<br/>- HS tích cực tham gia trò chơi, chú ý quan sát và xung phong trả lời câu hỏi.<br/>- HS lắng nghe GV nhận xét và hào hứng bước vào bài học mới. |
+| **2. Hình thành kiến thức mới / Khám phá**<br/>**2.1. [Tên hoạt động khám phá 1 gắn chặt với bài học ${data.lessonName}]**<br/>- GV giao nhiệm vụ học tập: [Mô tả chi tiết nhiệm vụ và câu hỏi thảo luận về kiến thức bài học ${data.lessonName}].<br/>${isNlsEnabled ? `- **[${nlsCtx.exampleCombinedCode}]**: GV hướng dẫn HS thực hiện thao tác/xử lí tình huống gắn trực tiếp với nội dung bài học theo đúng chỉ báo ${nlsCtx.levelCode}${isAtmEnabled ? ' và nhóm ATM đã chọn' : ''}.<br/>` : ''}- GV quan sát các nhóm thảo luận, kịp thời giúp đỡ học sinh.<br/>- GV cùng học sinh nhận xét, chốt kiến thức cốt lõi: [Nêu rõ kiến thức chốt cần ghi nhớ]. | - HS đọc yêu cầu nhiệm vụ và quan sát ngữ liệu trong SGK kết hợp màn chiếu.<br/>${isNlsEnabled ? `- HS thực hiện nhiệm vụ học tập theo hướng dẫn của GV (gắn với [${nlsCtx.exampleCombinedCode}]).<br/>` : ''}- Đại diện nhóm báo cáo kết quả thảo luận.<br/>- Các nhóm khác lắng nghe, nhận xét và bổ sung.<br/>- HS ghi nhớ kiến thức trọng tâm của bài vào vở. |
+| **2.2. [Tên hoạt động khám phá 2 / Mở rộng kiến thức bài học]**<br/>- GV nêu câu hỏi/nhiệm vụ tìm hiểu tiếp theo mở rộng kiến thức bài học...<br/>${isQpanEnabled ? `- **[Lồng ghép GDQP&AN theo Thông tư 08/2024/TT-BGDĐT]**: GV khéo léo liên hệ kiến thức bài học với tình yêu quê hương đất nước, hình ảnh bộ đội, công an, bảo vệ an ninh trật tự, chủ quyền biển đảo hoặc ý thức giữ gìn kỷ luật học đường.<br/>` : ''}- GV nhận xét chung, tuyên dương và chốt kiến thức. | - HS đọc yêu cầu, quan sát và trao đổi nhóm đôi để suy nghĩ câu trả lời.<br/>- Đại diện HS trình bày kết quả, nhóm khác nhận xét.<br/>${isQpanEnabled ? `- HS bày tỏ tình cảm tự hào, ý thức kỷ luật học đường và trách nhiệm giữ gìn an ninh trường lớp.<br/>` : ''}- HS lắng nghe và chốt nội dung. |
+| **3. Luyện tập, thực hành**<br/>- GV giao các bài tập cụ thể trong SGK Kết nối tri thức: [Nêu rõ bài tập 1, bài tập 2 trong SGK của bài ${data.lessonName}].<br/>- Yêu cầu học sinh làm việc cá nhân / nhóm đôi để hoàn thành.<br/>${isNlsEnabled && nlsCtx.secondExampleCombinedCode ? `- **[${nlsCtx.secondExampleCombinedCode}]**: GV hướng dẫn HS vận dụng thực hành gọn gàng trong bài tập.<br/>` : ''}- GV quan sát, giúp đỡ học sinh gặp khó khăn.<br/>- GV nhận xét, chữa bài và tuyên dương học sinh làm tốt. | - HS nghe hướng dẫn của giáo viên làm bài tập.<br/>- HS thực hành làm bài tập vào vở hoặc phiếu bài tập.<br/>- Một số HS lên bảng trình bày hoặc chia sẻ kết quả trước lớp.<br/>- HS khác nhận xét bài làm của bạn, tự sửa bài vào vở. |
 | **4. Vận dụng**<br/>- GV giao thử thách vận dụng kiến thức bài học vào đời sống thực tế: [Nhiệm vụ cụ thể học sinh thực hiện sau bài học ${data.lessonName}].<br/>${(() => {
-  if (isNlsEnabled && isAiEnabled) {
-    return `- **[Tích hợp NLS & Giáo dục AI]**: Hướng dẫn học sinh chia sẻ sản phẩm số, ứng dụng công nghệ/AI có đạo đức, con người luôn làm chủ và kiểm tra thông tin.<br/>`;
+  const tags: string[] = [];
+  if (isAtmEnabled) {
+    tags.push(`- **[${nlsCtx.exampleCombinedCode}]**: GV nhắc nhở ngắn gọn thói quen an toàn mạng phù hợp lứa tuổi (khẩu hiệu chuẩn, hỏi ý kiến người lớn tin cậy khi cần).<br/>`);
   } else if (isNlsEnabled) {
-    return `- **[${singleDomainPrefix}4.3 - Ý thức công dân số]**: Hướng dẫn học sinh ứng dụng công nghệ số an toàn, thời lượng hợp lý và chia sẻ điều bổ ích với người thân.<br/>`;
-  } else if (isAiEnabled) {
-    return `- **[Mã AI tương ứng - Con người làm chủ]**: Hướng dẫn học sinh áp dụng công nghệ thông minh hỗ trợ giải quyết tình huống thực tế, luôn có sự kiểm tra và hỏi ý kiến thầy cô, cha mẹ.<br/>`;
+    tags.push(`- **[${nlsCtx.exampleNlsCode}]**: GV nhắc nhở HS vận dụng kĩ năng số đã học vào nhiệm vụ thực tế một cách có trách nhiệm.<br/>`);
   }
-  return '';
-})()}${isQpanEnabled ? `- **[Lồng ghép GDQP&AN]**: Dặn dò học sinh phát huy tinh thần đoàn kết, tương trợ bạn bè, chấp hành tốt an toàn giao thông, yêu quý quê hương đất nước.<br/>` : ''}- GV nhận xét tiết dạy, tuyên dương tinh thần học tập của cả lớp.<br/>- Dặn dò về nhà chuẩn bị cho bài học tiếp theo. | - HS lắng nghe nhiệm vụ vận dụng thực tế.<br/>- HS suy nghĩ và đề xuất cách giải quyết tình huống của bản thân.<br/>- HS ghi nhớ nhiệm vụ về nhà và chuẩn bị bài mới.<br/>- Lắng nghe, rút kinh nghiệm. |
+  if (isAiEnabled) {
+    tags.push(`- **[Mã ${aiCtx.exampleAiCode}]**: GV củng cố nhận thức lấy con người làm trung tâm, luôn kiểm chứng thông tin và hỏi ý kiến thầy cô/cha mẹ.<br/>`);
+  }
+  if (isQpanEnabled) {
+    tags.push(`- **[Lồng ghép GDQP&AN]**: Dặn dò học sinh phát huy tinh thần đoàn kết, tương trợ bạn bè, chấp hành tốt an toàn giao thông, yêu quý quê hương đất nước.<br/>`);
+  }
+  return tags.join('');
+})()}- GV nhận xét tiết dạy, tuyên dương tinh thần học tập của cả lớp.<br/>- Dặn dò về nhà chuẩn bị cho bài học tiếp theo. | - HS lắng nghe nhiệm vụ vận dụng thực tế.<br/>- HS suy nghĩ và đề xuất cách giải quyết tình huống của bản thân.<br/>- HS ghi nhớ nhiệm vụ về nhà và chuẩn bị bài mới.<br/>- Lắng nghe, rút kinh nghiệm. |
 
 ## IV. ĐIỀU CHỈNH SAU BÀI DẠY:
 .....................................................................................................................................
@@ -1112,7 +1365,7 @@ ${isEnglishSubject(formData.subject) ? `4. QUY ĐỊNH CHO MÔN TIẾNG ANH (ENG
 - TRƯỜNG: ${formData.schoolName || 'Trường học'}
 - BỘ SÁCH: Kết nối tri thức với cuộc sống
 - THỜI LƯỢNG: ${formData.durationInPeriods || 1} tiết
-${(formData.integrateNls ?? formData.integrateDigitalCompetence) && formData.digitalDomains && formData.digitalDomains.length > 0 ? `- NĂNG LỰC SỐ: Thông tư 02/2025/TT-BGDĐT (${formData.digitalDomains.join(', ')})\n` : ''}${formData.integrateAi2422 && formData.aiStrands && formData.aiStrands.length > 0 ? `- GIÁO DỤC AI: Quyết định 2422/QĐ-BGDĐT (${formData.aiStrands.join(', ')})\n` : ''}${formData.integrateQpan08 && formData.qpanThemes && formData.qpanThemes.length > 0 ? `- LỒNG GHÉP GDQP&AN: Thông tư 08/2024/TT-BGDĐT (${formData.qpanThemes.join(', ')})\n` : ''}
+${(formData.integrateNls ?? formData.integrateDigitalCompetence) && formData.digitalDomains && formData.digitalDomains.length > 0 ? `- NĂNG LỰC SỐ: Thông tư 02/2025/TT-BGDĐT & CV 3456 (${formData.digitalDomains.join(', ')})\n` : ''}${(formData.integrateNls ?? formData.integrateDigitalCompetence) && formData.integrateAtm && formData.atmGroups && formData.atmGroups.length > 0 ? `- GIÁO DỤC AN TOÀN MẠNG (ATM): Công văn 6206/BGDĐT-GDPT (${formData.atmGroups.join(', ')})\n` : ''}${formData.integrateAi2422 && formData.aiStrands && formData.aiStrands.length > 0 ? `- GIÁO DỤC AI: Quyết định 2422/QĐ-BGDĐT & CV 5588 (${formData.aiStrands.join(', ')})\n` : ''}${formData.integrateQpan08 && formData.qpanThemes && formData.qpanThemes.length > 0 ? `- LỒNG GHÉP GDQP&AN: Thông tư 08/2024/TT-BGDĐT (${formData.qpanThemes.join(', ')})\n` : ''}
 
 NỘI DUNG KẾ HOẠCH BÀI DẠY (GIÁO ÁN GỐC):
 """

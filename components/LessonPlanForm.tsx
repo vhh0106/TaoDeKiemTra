@@ -6,8 +6,11 @@ import {
   SUBJECTS_BY_LEVEL,
   DIGITAL_COMPETENCE_DOMAINS,
   DIGITAL_LEVEL_BY_GRADE,
+  DIGITAL_LEVEL_CODE_BY_GRADE,
+  ATM_GROUPS_CV6206,
   PEDAGOGICAL_METHODS,
   AI_EDUCATION_STRANDS_QDD2422,
+  AI_QDD2422_CODES_BY_GRADE,
   AI_STAGES_BY_LEVEL,
   RECOMMENDED_AI_TOOLS,
   QPAN_FOCUS_SUBJECTS_BY_LEVEL,
@@ -80,6 +83,8 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
           digitalDomains: enabled
             ? (prev.digitalDomains && prev.digitalDomains.length > 0 ? prev.digitalDomains : defaultDomains)
             : [],
+          integrateAtm: enabled ? Boolean(prev.integrateAtm) : false,
+          atmGroups: enabled ? (prev.atmGroups || []) : [],
         };
       }
       if (type === 'ai') {
@@ -126,6 +131,65 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
         digitalDomains: updated,
         integrateNls: updated.length > 0,
         integrateDigitalCompetence: updated.length > 0,
+        integrateAtm: updated.length > 0 ? Boolean(prev.integrateAtm) : false,
+        atmGroups: updated.length > 0 ? (prev.atmGroups || []) : [],
+      };
+    });
+  };
+
+  const getSuggestedAtmForDomains = (domains: string[]): string[] => {
+    const suggested = new Set<string>();
+    domains.forEach((dName) => {
+      const found = DIGITAL_COMPETENCE_DOMAINS.find((d) => d.name === dName);
+      if (found) {
+        found.atmRefs.forEach((ref) => suggested.add(ref));
+      }
+    });
+    const list = Array.from(suggested);
+    return list.length > 0 ? [list[0]] : ['ATM1'];
+  };
+
+  const handleToggleAtmEnabled = (enabled: boolean) => {
+    setFormData((prev) => ({
+      ...prev,
+      integrateAtm: enabled,
+      atmGroups: enabled
+        ? (prev.atmGroups && prev.atmGroups.length > 0
+            ? prev.atmGroups
+            : getSuggestedAtmForDomains(prev.digitalDomains || []))
+        : [],
+    }));
+  };
+
+  const handleToggleAtmGroup = (atmCode: string) => {
+    setFormData((prev) => {
+      const current = prev.atmGroups || [];
+      const exists = current.includes(atmCode);
+      const updated = exists
+        ? current.filter((c) => c !== atmCode)
+        : [...current, atmCode];
+      return {
+        ...prev,
+        atmGroups: updated,
+        integrateAtm: updated.length > 0,
+      };
+    });
+  };
+
+  const handleSyncAtmFromDomains = () => {
+    setFormData((prev) => {
+      const suggested = new Set<string>();
+      (prev.digitalDomains || []).forEach((dName) => {
+        const found = DIGITAL_COMPETENCE_DOMAINS.find((d) => d.name === dName);
+        if (found) {
+          found.atmRefs.forEach((ref) => suggested.add(ref));
+        }
+      });
+      const updated = Array.from(suggested);
+      return {
+        ...prev,
+        integrateAtm: updated.length > 0,
+        atmGroups: updated.length > 0 ? updated : ['ATM1'],
       };
     });
   };
@@ -209,15 +273,13 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
         integrateNls: true,
         digitalDomains: [
           'Miền 2: Giao tiếp và hợp tác trong môi trường số',
-          'Miền 4: An toàn số',
-          'Miền 6: Ứng dụng Trí tuệ nhân tạo (AI)'
+          'Miền 4: An toàn số'
         ],
-        integrateAi2422: true,
-        aiStrands: [
-          'Mạch A: Tư duy lấy con người làm trung tâm (Human-centred mindset)',
-          'Mạch C: Kỹ thuật và Ứng dụng AI (AI Techniques & Applications)'
-        ],
-        suggestedAiTools: ['Canva Magic Studio (Edu)', 'Interactive flashcards & audio'],
+        integrateAtm: true,
+        atmGroups: ['ATM2', 'ATM3'],
+        integrateAi2422: false,
+        aiStrands: [],
+        suggestedAiTools: [],
         integrateQpan08: true,
         qpanThemes: ['Tình yêu quê hương đất nước, tự hào về quê hương và ý thức chấp hành kỷ luật'],
         qpanMethods: [
@@ -245,23 +307,20 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
         integrateDigitalCompetence: true,
         integrateNls: true,
         digitalDomains: [
-          'Miền 1: Khai thác dữ liệu và thông tin',
           'Miền 4: An toàn số',
-          'Miền 6: Ứng dụng Trí tuệ nhân tạo (AI)'
+          'Miền 5: Giải quyết vấn đề'
         ],
+        integrateAtm: true,
+        atmGroups: ['ATM4', 'ATM5'],
         integrateAi2422: true,
         aiStrands: [
           'Mạch A: Tư duy lấy con người làm trung tâm (Human-centred mindset)',
-          'Mạch B: Đạo đức Trí tuệ nhân tạo (AI Ethics)',
           'Mạch C: Kỹ thuật và Ứng dụng AI (AI Techniques & Applications)'
         ],
-        suggestedAiTools: ['AutoDraw / Quick, Draw!', 'Canva Magic Studio (Edu)'],
-        integrateQpan08: true,
-        qpanThemes: ['Ý thức chấp hành pháp luật về trật tự, an toàn giao thông'],
-        qpanMethods: [
-          'Quan sát tranh ảnh, bản đồ chủ quyền & Video tư liệu',
-          'Thảo luận nhóm & Liên hệ thực tế giữ gìn an ninh trật tự'
-        ],
+        suggestedAiTools: ['Quick, Draw! / AutoDraw'],
+        integrateQpan08: false,
+        qpanThemes: [],
+        qpanMethods: [],
         pedagogicalMethod: 'Dạy học khám phá và giải quyết vấn đề',
         additionalRequirements: 'Có trò chơi tương tác khởi động, tích hợp câu hỏi liên hệ thực tế và hướng dẫn an toàn khi sử dụng thiết bị.'
       }));
@@ -283,18 +342,16 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
         integrateDigitalCompetence: true,
         integrateNls: true,
         digitalDomains: [
-          'Miền 1: Khai thác dữ liệu và thông tin',
-          'Miền 5: Giải quyết vấn đề'
+          'Miền 1: Khai thác dữ liệu và thông tin'
         ],
-        integrateAi2422: true,
-        aiStrands: [
-          'Mạch A: Tư duy lấy con người làm trung tâm (Human-centred mindset)',
-          'Mạch C: Kỹ thuật và Ứng dụng AI (AI Techniques & Applications)'
-        ],
-        suggestedAiTools: ['Canva Magic Studio (Edu)'],
-        integrateQpan08: true,
-        qpanThemes: ['Bản đồ hành chính Việt Nam & Chủ quyền Hoàng Sa, Trường Sa'],
-        qpanMethods: ['Quan sát tranh ảnh, bản đồ chủ quyền & Video tư liệu'],
+        integrateAtm: true,
+        atmGroups: ['ATM1'],
+        integrateAi2422: false,
+        aiStrands: [],
+        suggestedAiTools: [],
+        integrateQpan08: false,
+        qpanThemes: [],
+        qpanMethods: [],
         pedagogicalMethod: 'Dạy học phát hiện và giải quyết vấn đề',
         additionalRequirements: 'Thiết kế hoạt động trải nghiệm thực tế với đồ dùng học tập trực quan.'
       }));
@@ -319,12 +376,13 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
           'Miền 2: Giao tiếp và hợp tác trong môi trường số',
           'Miền 3: Sáng tạo nội dung số'
         ],
+        integrateAtm: true,
+        atmGroups: ['ATM2', 'ATM6'],
         integrateAi2422: true,
         aiStrands: [
-          'Mạch B: Đạo đức Trí tuệ nhân tạo (AI Ethics)',
-          'Mạch C: Kỹ thuật và Ứng dụng AI (AI Techniques & Applications)'
+          'Mạch B: Đạo đức Trí tuệ nhân tạo (AI Ethics)'
         ],
-        suggestedAiTools: ['Google Lens / Dịch hình ảnh'],
+        suggestedAiTools: [],
         integrateQpan08: true,
         qpanThemes: ['Bài hát, câu chuyện và hình ảnh về biển, đảo thiêng liêng của Tổ quốc'],
         qpanMethods: [
@@ -412,8 +470,8 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
         {showLegalBanner && (
           <div className="mt-2.5 pt-2 border-t border-slate-200/60 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 leading-relaxed animate-fadeIn">
             {isEnglish
-              ? 'Soạn 100% bằng tiếng Anh theo mẫu chuẩn văn bản quốc tế, bám sát CT GDPT 2018 và SGK Global Success (A. Objectives, B. Teaching Aids, C. Procedures bảng 2 cột, D. Adjustments).'
-              : 'Tự động tích hợp Năng lực số (Thông tư 02/2025/TT-BGDĐT, CV 3456/BGDĐT-GDPT) & Giáo dục Trí tuệ nhân tạo AI (Quyết định 2422/QĐ-BGDĐT) kèm theo bộ mã chuẩn hóa.'}
+              ? 'Soạn 100% bằng tiếng Anh theo mẫu chuẩn văn bản quốc tế, bám sát CT GDPT 2018 và SGK Global Success (A. Objectives, B. Teaching Aids, C. Procedures bảng 2 cột, D. Adjustments). Chỉ tích hợp các nội dung NLS / ATM / AI / GDQP-AN khi thầy cô chủ động bật chọn.'
+              : 'Hỗ trợ tích hợp theo đúng lựa chọn của giáo viên: Năng lực số (TT 02/2025/TT-BGDĐT, CV 3456/BGDĐT-GDPT), Giáo dục An toàn mạng toàn diện ATM1–ATM8 (CV 6206/BGDĐT-GDPT, Luật 91/2025/QH15), Giáo dục Trí tuệ nhân tạo AI (QĐ 2422/QĐ-BGDĐT, CV 5588/BGDĐT-GDPT) và GDQP-AN (TT 08/2024/TT-BGDĐT) với bộ mã chuẩn hóa.'}
           </div>
         )}
       </div>
@@ -697,12 +755,19 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
         </div>
       </section>
 
-      {/* Card 2: Tùy chọn Tích hợp chuyên đề: Năng lực số, Giáo dục AI & GDQP-AN - Hoàn toàn độc lập */}
+      {/* Card 2: Tùy chọn Tích hợp chuyên đề: Năng lực số (kèm ATM), Giáo dục AI & GDQP-AN - Hoàn toàn độc lập */}
       {(() => {
         const isNlsActive = Boolean((formData.integrateNls ?? formData.integrateDigitalCompetence) && (formData.digitalDomains || []).length > 0);
+        const isAtmActive = Boolean(isNlsActive && formData.integrateAtm && (formData.atmGroups || []).length > 0);
         const isAiActive = Boolean(formData.integrateAi2422 && (formData.aiStrands || []).length > 0);
         const isQpanActive = Boolean(formData.integrateQpan08 && (formData.qpanThemes || []).length > 0);
         const activeCount = (isNlsActive ? 1 : 0) + (isAiActive ? 1 : 0) + (isQpanActive ? 1 : 0);
+        const currentLevelCode = DIGITAL_LEVEL_CODE_BY_GRADE[formData.grade] || 'CB2';
+        const isInformatics = (formData.subject || '').toLowerCase().includes('tin học');
+        const gradeAiCodes = AI_QDD2422_CODES_BY_GRADE[formData.grade] || AI_QDD2422_CODES_BY_GRADE['Lớp 4'];
+        const selectedDomainNumbers = (formData.digitalDomains || [])
+          .map((name) => DIGITAL_COMPETENCE_DOMAINS.find((d) => d.name === name)?.domainNumber)
+          .filter((n): n is number => typeof n === 'number');
 
         return (
           <section className="bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 space-y-5 text-slate-800 dark:text-slate-100 transition-colors">
@@ -714,7 +779,7 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                     TÙY CHỌN TÍCH HỢP
                   </span>
                   <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100">
-                    2. Tích hợp Năng lực số, Giáo dục AI &amp; GDQP-AN
+                    2. Tích hợp Năng lực số (kèm ATM), Giáo dục AI &amp; GDQP-AN
                   </h3>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -735,7 +800,7 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
 
             {/* 3 THẺ ĐIỀU KHIỂN TÍCH HỢP ĐỘC LẬP LỚN */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {/* Thẻ 1: Năng lực số TT 02 */}
+              {/* Thẻ 1: Năng lực số & An toàn mạng (TT 02 + CV 3456 + CV 6206) */}
               <div
                 className={`p-3.5 rounded-2xl border transition-all flex flex-col justify-between ${
                   isNlsActive
@@ -749,15 +814,15 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                       <span className="text-xl">💻</span>
                       <div>
                         <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100">
-                          1. Năng lực số
+                          1. Năng lực số &amp; ATM
                         </h4>
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                          TT 02/2025/TT-BGDĐT
+                          TT 02/2025 · CV 3456 · CV 6206
                         </p>
                       </div>
                     </div>
 
-                    <label className="inline-flex items-center cursor-pointer shrink-0" title="Bật/Tắt tích hợp Năng lực số">
+                    <label className="inline-flex items-center cursor-pointer shrink-0" title="Bật/Tắt tích hợp Năng lực số & ATM">
                       <input
                         type="checkbox"
                         checked={isNlsActive}
@@ -768,13 +833,15 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                     </label>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
-                    Khung 6 miền NLS; tự động sinh kèm bộ mã chuẩn (Ví dụ: NLS 1.1.CB1a).
+                    6 miền NLS mức <strong>{currentLevelCode}</strong> kèm 08 nhóm An toàn mạng (ATM1–ATM8) neo theo chỉ báo chuẩn.
                   </p>
                 </div>
 
                 <div className="mt-3 pt-2.5 border-t border-slate-200/60 dark:border-slate-700 flex items-center justify-between text-xs">
                   <span className={`font-semibold ${isNlsActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
-                    {isNlsActive ? `✓ Đang bật (${(formData.digitalDomains || []).length} miền)` : '✕ Đang tắt'}
+                    {isNlsActive
+                      ? `✓ ${(formData.digitalDomains || []).length} miền${isAtmActive ? ` + ${(formData.atmGroups || []).length} ATM` : ''}`
+                      : '✕ Đang tắt'}
                   </span>
                   <button
                     type="button"
@@ -786,7 +853,7 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                 </div>
               </div>
 
-              {/* Thẻ 2: Giáo dục AI QĐ 2422 */}
+              {/* Thẻ 2: Giáo dục AI QĐ 2422 & CV 5588 */}
               <div
                 className={`p-3.5 rounded-2xl border transition-all flex flex-col justify-between ${
                   isAiActive
@@ -803,7 +870,7 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                           2. Giáo dục AI
                         </h4>
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                          QĐ 2422/QĐ-BGDĐT
+                          QĐ 2422 (18/8/2026) · CV 5588
                         </p>
                       </div>
                     </div>
@@ -819,7 +886,7 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                     </label>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
-                    4 mạch kiến thức AI phổ thông; tự động gắn mã chuẩn (Mã 4.A1.3, 4.C2.3).
+                    4 mạch kiến thức AI (A–D, 13 chủ đề) với bộ mã YCCĐ chính xác theo từng khối lớp ({formData.grade}).
                   </p>
                 </div>
 
@@ -904,13 +971,13 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                     }`}
                   >
                     <span>💻</span>
-                    <span>1. Năng lực số (TT 02)</span>
+                    <span>1. NLS &amp; ATM (TT 02 · CV 6206)</span>
                     <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
                       isNlsActive
                         ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
                         : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
                     }`}>
-                      {isNlsActive ? formData.digitalDomains.length : 'Tắt'}
+                      {isNlsActive ? `${formData.digitalDomains.length}${isAtmActive ? `+${(formData.atmGroups || []).length}` : ''}` : 'Tắt'}
                     </span>
                   </button>
 
@@ -970,37 +1037,43 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                 <div className="p-3 sm:p-4 bg-gradient-to-r from-emerald-50/70 via-indigo-50/40 to-rose-50/40 dark:from-slate-850 dark:via-slate-800 dark:to-slate-850 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 space-y-2.5 animate-fadeIn">
                   <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100">
                     <span className="text-base">⚖️</span>
-                    <span>3 Căn cứ pháp lý &amp; Bộ mã chuẩn hóa của Bộ GD&ĐT:</span>
+                    <span>Căn cứ pháp lý &amp; Bộ mã chuẩn hóa mới nhất của Bộ GD&amp;ĐT:</span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
                     <div className="p-2.5 bg-white/90 dark:bg-slate-800/90 rounded-xl border border-emerald-200 dark:border-slate-700 space-y-1 shadow-2xs">
-                      <p className="font-bold text-emerald-900 dark:text-emerald-300">1. TT 02/2025/TT-BGDĐT</p>
-                      <p className="text-slate-600 dark:text-slate-300">Khung năng lực số; 6 miền NLS mức <strong>{currentDigitalLevel}</strong> cho {formData.grade}.</p>
+                      <p className="font-bold text-emerald-900 dark:text-emerald-300">1. TT 02/2025 · CV 3456 · CV 6206</p>
+                      <p className="text-slate-600 dark:text-slate-300">
+                        Khung NLS 6 miền (24 NL, mức <strong>{currentLevelCode}</strong> cho {formData.grade}) kèm 08 nhóm Giáo dục An toàn mạng toàn diện <strong>ATM1–ATM8</strong> neo trực tiếp vào chỉ báo NLS &amp; Luật BVDLCN 91/2025/QH15.
+                      </p>
                     </div>
                     <div className="p-2.5 bg-white/90 dark:bg-slate-800/90 rounded-xl border border-indigo-200 dark:border-slate-700 space-y-1 shadow-2xs">
-                      <p className="font-bold text-indigo-950 dark:text-indigo-300">2. QĐ 2422/QĐ-BGDĐT</p>
-                      <p className="text-slate-600 dark:text-slate-300">Khung giáo dục Trí tuệ nhân tạo (AI) phổ thông 4 mạch (A, B, C, D).</p>
+                      <p className="font-bold text-indigo-950 dark:text-indigo-300">2. QĐ 2422 (18/8/2026) · CV 5588</p>
+                      <p className="text-slate-600 dark:text-slate-300">
+                        Khung nội dung giáo dục AI phổ thông 4 mạch (A, B, C, D – 13 chủ đề), bộ mã YCCĐ chuẩn theo từng lớp (không tăng YCCĐ môn học, không tạo đầu điểm riêng).
+                      </p>
                     </div>
                     <div className="p-2.5 bg-white/90 dark:bg-slate-800/90 rounded-xl border border-rose-200 dark:border-slate-700 space-y-1 shadow-2xs">
                       <p className="font-bold text-rose-950 dark:text-rose-300">3. TT 08/2024/TT-BGDĐT</p>
-                      <p className="text-slate-600 dark:text-slate-300">Lồng ghép Giáo dục Quốc phòng và An ninh trong môn học và hoạt động GD.</p>
+                      <p className="text-slate-600 dark:text-slate-300">
+                        Lồng ghép Giáo dục Quốc phòng và An ninh trong môn học và hoạt động giáo dục phổ thông.
+                      </p>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* TAB 1: NĂNG LỰC SỐ (TT 02) */}
+              {/* TAB 1: NĂNG LỰC SỐ (TT 02 & CV 3456) KÈM AN TOÀN MẠNG TOÀN DIỆN ATM1–ATM8 (CV 6206) */}
               {activeIntegrationTab === 'nls' && (
-                <div className="space-y-3 animate-fadeIn">
+                <div className="space-y-3.5 animate-fadeIn">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 p-2.5 bg-emerald-50/60 dark:bg-slate-850 rounded-xl border border-emerald-100 dark:border-slate-750">
                     <div className="flex items-center gap-2">
                       <span className="text-base">💻</span>
                       <div>
                         <p className="text-xs font-bold text-emerald-950 dark:text-emerald-200">
-                          Tích hợp Khung năng lực số (Thông tư 02/2025/TT-BGDĐT)
+                          Tích hợp Khung năng lực số (TT 02/2025 &amp; CV 3456) kèm An toàn mạng (CV 6206)
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Mức chuẩn khối {formData.grade}: {currentDigitalLevel}
+                          Mức chuẩn {formData.grade}: <strong>{currentDigitalLevel}</strong>
                         </p>
                       </div>
                     </div>
@@ -1021,10 +1094,10 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                   {!isNlsActive ? (
                     <div className="p-4 bg-slate-50 dark:bg-slate-850/80 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center space-y-2">
                       <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ✕ Tích hợp Năng lực số đang TẮT
+                        ✕ Tích hợp Năng lực số &amp; An toàn mạng (ATM) đang TẮT
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                        Kế hoạch bài dạy sinh ra sẽ hoàn toàn thuần túy chuyên môn, KHÔNG có mục Năng lực số và KHÔNG xuất hiện bộ mã NLS (như NLS 1.1.CB1a).
+                        Kế hoạch bài dạy sinh ra sẽ hoàn toàn thuần túy chuyên môn, KHÔNG có mục Năng lực số và KHÔNG xuất hiện bộ mã NLS hay ATM.
                       </p>
                       <button
                         type="button"
@@ -1035,46 +1108,184 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                       </button>
                     </div>
                   ) : (
-                    <div className="space-y-2">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Chọn các miền năng lực số trọng tâm rèn luyện cho học sinh trong tiết học:
-                      </p>
+                    <div className="space-y-4">
+                      {/* Phần A: Chọn Miền NLS TT 02/2025 */}
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            A. Chọn miền Năng lực số (TT 02/2025 – mã mức <span className="font-mono text-emerald-700 dark:text-emerald-400">{currentLevelCode}</span>, nên chọn 1–2 miền/tiết):
+                          </p>
+                          {currentLevelCode === 'CB1' && (
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              Lưu ý CB1 (L1–3): Miền 6 dùng 6.2 &amp; 6.3 (chưa có 6.1)
+                            </span>
+                          )}
+                        </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                        {DIGITAL_COMPETENCE_DOMAINS.map((domain) => {
-                          const isChecked = formData.digitalDomains.includes(domain.name);
-                          return (
-                            <div
-                              key={domain.id}
-                              onClick={() => handleToggleDomain(domain.name)}
-                              className={`p-2.5 rounded-xl border cursor-pointer transition-all ${
-                                isChecked
-                                  ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-400 dark:border-emerald-500 ring-1 ring-emerald-400 text-emerald-950 dark:text-emerald-200 shadow-2xs'
-                                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
-                              }`}
-                            >
-                              <div className="flex items-start gap-2">
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={() => {}}
-                                  className="h-4 w-4 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:border-slate-600"
-                                />
-                                <div className="min-w-0">
-                                  <p className="font-bold text-xs leading-tight">{domain.name}</p>
-                                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">{domain.desc}</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {DIGITAL_COMPETENCE_DOMAINS.map((domain) => {
+                            const isChecked = formData.digitalDomains.includes(domain.name);
+                            return (
+                              <div
+                                key={domain.id}
+                                onClick={() => handleToggleDomain(domain.name)}
+                                className={`p-2.5 rounded-xl border cursor-pointer transition-all ${
+                                  isChecked
+                                    ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-400 dark:border-emerald-500 ring-1 ring-emerald-400 text-emerald-950 dark:text-emerald-200 shadow-2xs'
+                                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
+                                }`}
+                              >
+                                <div className="flex items-start gap-2">
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => {}}
+                                    className="h-4 w-4 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:border-slate-600"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center justify-between gap-1">
+                                      <p className="font-bold text-xs leading-tight">{domain.name}</p>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1 mt-1">
+                                      <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-emerald-100/80 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                                        NL {domain.componentRange}
+                                      </span>
+                                      <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-teal-100/80 dark:bg-teal-950 text-teal-800 dark:text-teal-300">
+                                        Neo: {domain.atmRefs.join(', ')}
+                                      </span>
+                                    </div>
+                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-snug line-clamp-1">{domain.desc}</p>
+                                  </div>
                                 </div>
                               </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Phần B: Kèm theo Giáo dục An toàn mạng toàn diện (ATM1–ATM8 theo CV 6206/BGDĐT-GDPT) */}
+                      <div className="p-3 sm:p-3.5 rounded-2xl border border-teal-200/90 dark:border-teal-800/70 bg-gradient-to-br from-teal-50/60 via-cyan-50/40 to-emerald-50/40 dark:from-slate-850 dark:via-teal-950/20 dark:to-slate-850 space-y-2.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-start gap-2">
+                            <span className="text-base mt-0.5">🛡️</span>
+                            <div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-xs font-bold text-teal-950 dark:text-teal-200">
+                                  B. Kèm Giáo dục An toàn mạng toàn diện (ATM1–ATM8)
+                                </p>
+                                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                                  CV 6206/BGDĐT-GDPT
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                                ATM được neo trực tiếp vào chỉ báo NLS ({isInformatics ? 'Tin học: [B]/[KK]ATMx – Mã NLS' : 'Các môn học: Mã NLS – ATMx'}), tuân thủ Luật BVDLCN 91/2025/QH15.
+                              </p>
                             </div>
-                          );
-                        })}
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                            {isAtmActive && (
+                              <button
+                                type="button"
+                                onClick={handleSyncAtmFromDomains}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-700 hover:bg-teal-50 dark:hover:bg-slate-700 transition cursor-pointer"
+                                title="Tự động chọn các nhóm ATM tương ứng với miền NLS đã chọn ở trên"
+                              >
+                                🔗 Chọn ATM theo miền NLS
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleAtmEnabled(!isAtmActive)}
+                              className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
+                                isAtmActive
+                                  ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-2xs'
+                                  : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 hover:bg-teal-50 dark:hover:bg-slate-600'
+                              }`}
+                            >
+                              {isAtmActive ? `✓ Đang bật (${(formData.atmGroups || []).length} ATM)` : '+ Kèm ATM (CV 6206)'}
+                            </button>
+                          </div>
+                        </div>
+
+                        {!isAtmActive ? (
+                          <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/60 border border-dashed border-teal-200 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <span>
+                              ✕ Phần An toàn mạng (ATM) đang TẮT — giáo án chỉ dùng mã NLS thuần túy (TT 02/2025 &amp; CV 3456), KHÔNG xuất hiện mã ATM1–ATM8.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleAtmEnabled(true)}
+                              className="text-teal-700 dark:text-teal-300 font-bold hover:underline shrink-0 cursor-pointer self-start sm:self-auto"
+                            >
+                              + Bật kèm ATM ngay
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-0.5">
+                            {ATM_GROUPS_CV6206.map((atm) => {
+                              const isSelected = (formData.atmGroups || []).includes(atm.code);
+                              const isLinkedToSelectedDomain = atm.domainNumbers.some((dn) =>
+                                selectedDomainNumbers.includes(dn)
+                              );
+                              const gradeFocus =
+                                currentLevelCode === 'CB1'
+                                  ? atm.cb1Focus
+                                  : currentLevelCode === 'CB2'
+                                  ? atm.cb2Focus
+                                  : atm.secondaryFocus;
+
+                              return (
+                                <div
+                                  key={atm.id}
+                                  onClick={() => handleToggleAtmGroup(atm.code)}
+                                  className={`p-2.5 rounded-xl border cursor-pointer transition-all ${
+                                    isSelected
+                                      ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-500 dark:border-teal-400 ring-1 ring-teal-400 text-teal-950 dark:text-teal-100 shadow-2xs'
+                                      : isLinkedToSelectedDomain
+                                      ? 'bg-white dark:bg-slate-800 border-teal-200 dark:border-teal-800/80 hover:bg-teal-50/40 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
+                                      : 'bg-white/90 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
+                                  }`}
+                                  title={`${atm.title}\nNeo vào NL: ${atm.nlsAnchors.join(', ')}\nTrọng tâm ${formData.grade}: ${gradeFocus}`}
+                                >
+                                  <div className="flex items-start justify-between gap-1.5 mb-1">
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      <span className={`font-mono text-[10px] font-bold px-1.5 py-0.2 rounded ${
+                                        isSelected
+                                          ? 'bg-teal-600 text-white'
+                                          : 'bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300'
+                                      }`}>
+                                        {isInformatics ? `[${atm.informaticsLevel}]${atm.code}` : atm.code}
+                                      </span>
+                                      <span className="font-mono text-[9.5px] text-slate-500 dark:text-slate-400">
+                                        NL {atm.nlsAnchors.join(', ')}
+                                      </span>
+                                    </div>
+                                    <input
+                                      type="checkbox"
+                                      checked={isSelected}
+                                      onChange={() => {}}
+                                      className="h-3.5 w-3.5 mt-0.5 rounded text-teal-600 focus:ring-teal-500 border-slate-300 dark:border-slate-600 shrink-0"
+                                    />
+                                  </div>
+                                  <p className="font-bold text-[11px] leading-snug line-clamp-1">
+                                    {atm.shortTitle}
+                                  </p>
+                                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-2">
+                                    {gradeFocus}
+                                  </p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
                 </div>
               )}
 
-              {/* TAB 2: GIÁO DỤC TRÍ TUỆ NHÂN TẠO AI (QĐ 2422) */}
+              {/* TAB 2: GIÁO DỤC TRÍ TUỆ NHÂN TẠO AI (QĐ 2422 & CV 5588) */}
               {activeIntegrationTab === 'ai' && (
                 <div className="space-y-3.5 animate-fadeIn">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 p-2.5 bg-indigo-50/60 dark:bg-slate-850 rounded-xl border border-indigo-100 dark:border-slate-750">
@@ -1082,9 +1293,9 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                       <span className="text-base">🤖</span>
                       <div>
                         <p className="text-xs font-bold text-indigo-950 dark:text-indigo-200">
-                          {AI_STAGES_BY_LEVEL[formData.schoolLevel]?.stageName || 'Khung giáo dục AI'} (QĐ 2422/QĐ-BGDĐT)
+                          {AI_STAGES_BY_LEVEL[formData.schoolLevel]?.stageName || 'Khung giáo dục AI'} (QĐ 2422 &amp; CV 5588)
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
                           {AI_STAGES_BY_LEVEL[formData.schoolLevel]?.description}
                         </p>
                       </div>
@@ -1093,7 +1304,7 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                     <button
                       type="button"
                       onClick={() => handleToggleIntegration('ai', !isAiActive)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
+                      className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition shrink-0 ${
                         isAiActive
                           ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs'
                           : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600'
@@ -1109,7 +1320,7 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                         ✕ Tích hợp Giáo dục Trí tuệ nhân tạo (AI) đang TẮT
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                        Kế hoạch bài dạy sinh ra sẽ hoàn toàn thuần túy chuyên môn, KHÔNG có mục AI, KHÔNG có mã AI (như Mã 4.A1.3) và KHÔNG đưa công cụ AI vào bài dạy.
+                        Kế hoạch bài dạy sinh ra sẽ hoàn toàn thuần túy chuyên môn, KHÔNG có mục AI, KHÔNG có mã QĐ 2422 và KHÔNG đưa công cụ AI vào bài dạy.
                       </p>
                       <button
                         type="button"
@@ -1124,7 +1335,14 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                         {AI_EDUCATION_STRANDS_QDD2422.map((strand) => {
                           const isSelected = (formData.aiStrands || []).includes(strand.name);
-                          const codeSample = strand.sampleIndicators[formData.schoolLevel] || `${strand.codePrefix}1.1`;
+                          const strandGradeEntry = gradeAiCodes?.[strand.codePrefix];
+                          const coreCodes = strandGradeEntry?.core || [];
+                          const codeDisplay =
+                            coreCodes.length > 0
+                              ? coreCodes.length <= 3
+                                ? coreCodes.join(', ')
+                                : `${coreCodes[0]} – ${coreCodes[coreCodes.length - 1]}`
+                              : `${strand.codePrefix}1.1`;
                           return (
                             <div
                               key={strand.id}
@@ -1143,15 +1361,15 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                                   className="h-4 w-4 mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-600"
                                 />
                                 <div className="min-w-0 flex-1">
-                                  <div className="flex items-center justify-between gap-1">
+                                  <div className="flex flex-wrap items-center justify-between gap-1">
                                     <p className="font-bold text-xs text-indigo-900 dark:text-indigo-300">
-                                      {strand.title}
+                                      Mạch {strand.codePrefix}: {strand.title}
                                     </p>
                                     <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300">
-                                      Mã {codeSample}
+                                      {formData.grade}: {codeDisplay}
                                     </span>
                                   </div>
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
                                     {strand.desc}
                                   </p>
                                 </div>
@@ -1161,11 +1379,18 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                         })}
                       </div>
 
-                      {/* Công cụ AI sư phạm */}
+                      {/* Công cụ AI sư phạm (tùy chọn) */}
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                          Công cụ AI sư phạm đề xuất ({formData.schoolLevel}):
-                        </label>
+                        <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Công cụ AI sư phạm đề xuất ({formData.schoolLevel}) — Tùy chọn:
+                          </label>
+                          <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                            {(formData.suggestedAiTools || []).length === 0
+                              ? 'Không chọn = không đưa tên công cụ AI cụ thể vào kế hoạch'
+                              : `Đã chọn ${(formData.suggestedAiTools || []).length} công cụ`}
+                          </span>
+                        </div>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {(RECOMMENDED_AI_TOOLS[formData.schoolLevel] || []).map((tool) => {
                             const isToolSelected = (formData.suggestedAiTools || []).includes(tool.name);
@@ -1320,16 +1545,25 @@ const LessonPlanForm: React.FC<LessonPlanFormProps> = ({
                 </span>
                 {isNlsActive ? (
                   <span className="px-2 py-0.5 rounded-md font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
-                    ✓ Năng lực số TT 02
+                    ✓ NLS TT 02 ({(formData.digitalDomains || []).length} miền · {currentLevelCode})
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded-md text-slate-400 dark:text-slate-500 bg-slate-200/60 dark:bg-slate-800">
                     ✕ NLS (Tắt)
                   </span>
                 )}
+                {isAtmActive ? (
+                  <span className="px-2 py-0.5 rounded-md font-bold bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-700">
+                    ✓ ATM CV 6206 ({(formData.atmGroups || []).join(', ')})
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-md text-slate-400 dark:text-slate-500 bg-slate-200/60 dark:bg-slate-800">
+                    ✕ ATM (Tắt)
+                  </span>
+                )}
                 {isAiActive ? (
                   <span className="px-2 py-0.5 rounded-md font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700">
-                    ✓ Giáo dục AI QĐ 2422
+                    ✓ Giáo dục AI QĐ 2422 ({(formData.aiStrands || []).length} mạch)
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded-md text-slate-400 dark:text-slate-500 bg-slate-200/60 dark:bg-slate-800">

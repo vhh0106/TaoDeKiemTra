@@ -10,6 +10,7 @@ import {
   type PresentationTheme,
 } from '../services/pptExportService';
 import { renderMathInHtml } from '../services/mathRenderer';
+import { trackInteraction } from '../services/analyticsService';
 
 interface TeachingSlidesModalProps {
   isOpen: boolean;
@@ -60,6 +61,7 @@ const TeachingSlidesModal: React.FC<TeachingSlidesModalProps> = ({
       setSlideData(data);
       setCurrentIndex(0);
       setRevealedQuizAnswer(false);
+      trackInteraction();
     } catch (err: any) {
       console.error('Failed to generate slides:', err);
       setError(err?.message || 'Không thể tạo slide từ kế hoạch bài dạy.');
