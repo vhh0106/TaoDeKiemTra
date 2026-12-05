@@ -85,28 +85,54 @@ function parseNdjsonText(raw: string): string {
   return fullText;
 }
 
+function getConfiguredApiBase(): string {
+  const base = String(import.meta.env.VITE_API_BASE_URL || '').trim();
+  return base.replace(/\/+$/, '');
+}
+
+export function isStaticHostingEnvironment(): boolean {
+  if (getConfiguredApiBase()) return false;
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return host.endsWith('.github.io') || host === 'github.io';
+}
+
 export async function postAiStream(
   endpoint: string,
   body: Record<string, unknown>,
   fallbackErrorMsg: string
 ): Promise<string> {
+  // Trên GitHub Pages (*.github.io) không có Express backend -> gọi thẳng nhánh dự phòng tĩnh để tránh lỗi HTTP 405
+  if (isStaticHostingEnvironment()) {
+    const { runStaticGeminiFallback } = await import('./staticGeminiFallback');
+    return runStaticGeminiFallback(endpoint, body);
+  }
+
+  const apiBase = getConfiguredApiBase();
+  const targetUrl = apiBase ? `${apiBase}${endpoint}` : endpoint;
   const maxAttempts = 2;
   let lastError: Error | null = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(targetUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/x-ndjson, application/json',
         },
-        credentials: 'same-origin',
+        credentials: apiBase ? 'omit' : 'same-origin',
         cache: 'no-store',
         body: JSON.stringify(body),
       });
 
       const contentType = (response.headers.get('content-type') || '').toLowerCase();
+
+      // 0. Nếu gặp HTTP 405 (Method Not Allowed) hoặc 404 không phải JSON từ Express (tên miền tùy chỉnh trỏ về GitHub Pages / static host)
+      if (response.status === 405 || (response.status === 404 && !contentType.includes('application/json'))) {
+        const { runStaticGeminiFallback } = await import('./staticGeminiFallback');
+        return runStaticGeminiFallback(endpoint, body);
+      }
 
       // 1. Luồng NDJSON chuẩn từ máy chủ
       if (response.ok && contentType.includes('application/x-ndjson')) {

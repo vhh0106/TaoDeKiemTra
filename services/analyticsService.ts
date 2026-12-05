@@ -1,6 +1,10 @@
 /**
- * Dịch vụ thống kê Lượt truy cập & Lượt tạo thành công theo thời gian thực qua máy chủ nội bộ (/api/stats).
+ * Dịch vụ thống kê Lượt truy cập & Lượt tạo thành công theo thời gian thực.
+ * - Trên máy chủ Node/Express (AI Studio / Cloud Run): đồng bộ qua /api/stats*.
+ * - Trên máy chủ tĩnh (GitHub Pages *.github.io): tự động đồng bộ trực tiếp qua Abacus counter API.
  */
+
+import { isStaticHostingEnvironment } from './apiStreamClient';
 
 export interface GlobalStats {
   visits: number;
@@ -12,6 +16,11 @@ export const STATS_UPDATED_EVENT = 'eduai:stats-updated';
 const VISITS_KEY = 'eduai_global_visits';
 const INTERACTIONS_KEY = 'eduai_global_interactions';
 const SESSION_KEY = 'eduai_session_visit_counted';
+
+const ABACUS_NAMESPACE = 'vhh0106_taodekiemtra';
+const ABACUS_BASE = 'https://abacus.jasoncameron.dev';
+const VISITS_OFFSET = 56;
+const INTERACTIONS_OFFSET = 282;
 
 const getLocalNum = (key: string, fallback: number): number => {
   try {
@@ -35,14 +44,59 @@ const saveAndNotify = (stats: GlobalStats): GlobalStats => {
   return stats;
 };
 
+async function fetchDirectAbacus(
+  action: 'get' | 'hit',
+  key: 'visits' | 'interactions'
+): Promise<number | null> {
+  try {
+    const res = await fetch(`${ABACUS_BASE}/${action}/${ABACUS_NAMESPACE}/${key}`, {
+      method: 'GET',
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return typeof data?.value === 'number' ? data.value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function syncStaticAbacus(options?: {
+  hitVisit?: boolean;
+  hitInteraction?: boolean;
+}): Promise<GlobalStats | null> {
+  const [rawV, rawI] = await Promise.all([
+    fetchDirectAbacus(options?.hitVisit ? 'hit' : 'get', 'visits'),
+    fetchDirectAbacus(options?.hitInteraction ? 'hit' : 'get', 'interactions'),
+  ]);
+  if (rawV === null && rawI === null) return null;
+
+  const fallbackVisits = getLocalNum(VISITS_KEY, 133);
+  const fallbackInteractions = getLocalNum(INTERACTIONS_KEY, 351);
+
+  return saveAndNotify({
+    visits: rawV !== null ? rawV + VISITS_OFFSET : options?.hitVisit ? fallbackVisits + 1 : fallbackVisits,
+    interactions:
+      rawI !== null
+        ? rawI + INTERACTIONS_OFFSET
+        : options?.hitInteraction
+        ? fallbackInteractions + 1
+        : fallbackInteractions,
+  });
+}
+
 /**
- * Lấy số liệu thống kê mới nhất từ máy chủ mà không tăng bộ đếm.
+ * Lấy số liệu thống kê mới nhất mà không tăng bộ đếm.
  */
 export async function fetchGlobalStats(): Promise<GlobalStats> {
   const fallback: GlobalStats = {
     visits: getLocalNum(VISITS_KEY, 133),
     interactions: getLocalNum(INTERACTIONS_KEY, 351),
   };
+
+  if (isStaticHostingEnvironment()) {
+    return (await syncStaticAbacus()) || fallback;
+  }
 
   try {
     const res = await fetch('/api/stats', {
@@ -55,6 +109,8 @@ export async function fetchGlobalStats(): Promise<GlobalStats> {
       if (typeof data?.visits === 'number' && typeof data?.interactions === 'number') {
         return saveAndNotify({ visits: data.visits, interactions: data.interactions });
       }
+    } else if (res.status === 404 || res.status === 405) {
+      return (await syncStaticAbacus()) || fallback;
     }
   } catch (err) {
     console.warn('[Analytics] Không thể tải thống kê mới nhất:', err);
@@ -75,6 +131,14 @@ export async function trackPageView(): Promise<GlobalStats> {
   const hasTrackedSession =
     typeof sessionStorage !== 'undefined' && sessionStorage.getItem(SESSION_KEY) === '1';
 
+  if (isStaticHostingEnvironment()) {
+    const synced = await syncStaticAbacus({ hitVisit: !hasTrackedSession });
+    if (synced && !hasTrackedSession && typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(SESSION_KEY, '1');
+    }
+    return synced || fallback;
+  }
+
   try {
     const res = await fetch(hasTrackedSession ? '/api/stats' : '/api/stats/visit', {
       method: hasTrackedSession ? 'GET' : 'POST',
@@ -90,6 +154,12 @@ export async function trackPageView(): Promise<GlobalStats> {
         }
         return saveAndNotify({ visits: data.visits, interactions: data.interactions });
       }
+    } else if (res.status === 404 || res.status === 405) {
+      const synced = await syncStaticAbacus({ hitVisit: !hasTrackedSession });
+      if (synced && !hasTrackedSession && typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(SESSION_KEY, '1');
+      }
+      return synced || fallback;
     }
   } catch (err) {
     console.warn('[Analytics] Lỗi đồng bộ lượt truy cập:', err);
@@ -99,11 +169,19 @@ export async function trackPageView(): Promise<GlobalStats> {
 }
 
 /**
- * Ghi nhận một lượt tạo thành công (tạo đề kiểm tra, soạn giáo án, tạo slide giảng dạy).
+ * Ghi nhận một lượt tạo thành công (tạo đề kiểm tra, soạn giáo án, công cụ AI).
  */
 export async function trackInteraction(): Promise<number> {
   const cachedVisits = getLocalNum(VISITS_KEY, 133);
   const cachedInteractions = getLocalNum(INTERACTIONS_KEY, 351);
+
+  if (isStaticHostingEnvironment()) {
+    const synced = await syncStaticAbacus({ hitInteraction: true });
+    if (synced) return synced.interactions;
+    const optimistic = cachedInteractions + 1;
+    saveAndNotify({ visits: cachedVisits, interactions: optimistic });
+    return optimistic;
+  }
 
   try {
     const res = await fetch('/api/stats/interaction', {
@@ -118,6 +196,9 @@ export async function trackInteraction(): Promise<number> {
         saveAndNotify({ visits: data.visits, interactions: data.interactions });
         return data.interactions;
       }
+    } else if (res.status === 404 || res.status === 405) {
+      const synced = await syncStaticAbacus({ hitInteraction: true });
+      if (synced) return synced.interactions;
     }
   } catch (err) {
     console.warn('[Analytics] Lỗi ghi nhận lượt tạo thành công:', err);
