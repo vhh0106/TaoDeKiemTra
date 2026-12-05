@@ -12,12 +12,17 @@ import {
   buildLessonPlanSystemInstruction,
   createSlidePresentationPrompt,
 } from './services/promptBuilder.ts';
+import {
+  buildTeacherToolPrompt,
+  buildInlineEditPrompt,
+  type TeacherToolType,
+} from './services/teacherToolsPromptBuilder.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 const apiKey = process.env.GEMINI_API_KEY;
 const ai = new GoogleGenAI({
@@ -171,7 +176,7 @@ async function streamGeminiNdjson(
   req: express.Request,
   res: express.Response,
   options: {
-    contents: string;
+    contents: string | { parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> };
     systemInstruction: string;
     responseMimeType?: string;
     thinkingLevel?: ThinkingLevel;
@@ -369,6 +374,94 @@ app.post('/api/generate-slides', async (req, res) => {
     console.error('Error in /api/generate-slides:', error);
     if (!res.headersSent) {
       return res.status(500).json({ error: formatGeminiErrorMessage(error, 'tạo slide bài giảng') });
+    }
+  }
+});
+
+app.post('/api/teacher-tool', async (req, res) => {
+  const { toolType, payload, pdfBase64, pdfMimeType } = req.body as {
+    toolType: TeacherToolType;
+    payload: Record<string, any>;
+    pdfBase64?: string;
+    pdfMimeType?: string;
+  };
+
+  if (!toolType) {
+    return res.status(400).json({ error: 'Thiếu loại công cụ giáo viên.' });
+  }
+
+  if (!process.env.GEMINI_API_KEY) {
+    return res.status(500).json({
+      error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Vui lòng kiểm tra Settings > Secrets.',
+    });
+  }
+
+  try {
+    const built = buildTeacherToolPrompt({ toolType, payload: payload || {} });
+    const contents = pdfBase64
+      ? {
+          parts: [
+            {
+              inlineData: {
+                mimeType: pdfMimeType || 'application/pdf',
+                data: pdfBase64,
+              },
+            },
+            { text: built.prompt },
+          ],
+        }
+      : built.prompt;
+
+    await streamGeminiNdjson(req, res, {
+      contents,
+      systemInstruction: built.systemInstruction,
+      responseMimeType: built.responseMimeType,
+      thinkingLevel: ThinkingLevel.LOW,
+      contextLabel: `công cụ ${toolType}`,
+    });
+  } catch (error: any) {
+    console.error(`Error in /api/teacher-tool (${toolType}):`, error);
+    if (!res.headersSent) {
+      return res.status(500).json({ error: formatGeminiErrorMessage(error, 'xử lý công cụ AI') });
+    }
+  }
+});
+
+app.post('/api/ai-inline-edit', async (req, res) => {
+  const { selectedText, actionLabel, customInstruction, docContext } = req.body as {
+    selectedText: string;
+    actionLabel: string;
+    customInstruction?: string;
+    docContext?: string;
+  };
+
+  if (!selectedText || !selectedText.trim()) {
+    return res.status(400).json({ error: 'Vui lòng chọn đoạn nội dung cần chỉnh sửa.' });
+  }
+
+  if (!process.env.GEMINI_API_KEY) {
+    return res.status(500).json({
+      error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Vui lòng kiểm tra Settings > Secrets.',
+    });
+  }
+
+  try {
+    const built = buildInlineEditPrompt({
+      selectedText,
+      actionLabel: actionLabel || 'Cải thiện diễn đạt',
+      customInstruction,
+      docContext,
+    });
+    await streamGeminiNdjson(req, res, {
+      contents: built.prompt,
+      systemInstruction: built.systemInstruction,
+      thinkingLevel: ThinkingLevel.LOW,
+      contextLabel: 'chỉnh sửa đoạn nội dung',
+    });
+  } catch (error: any) {
+    console.error('Error in /api/ai-inline-edit:', error);
+    if (!res.headersSent) {
+      return res.status(500).json({ error: formatGeminiErrorMessage(error, 'chỉnh sửa đoạn nội dung') });
     }
   }
 });

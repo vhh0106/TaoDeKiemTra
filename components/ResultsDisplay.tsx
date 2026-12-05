@@ -8,11 +8,25 @@ import { saveMultipleQuestionsToBank } from '../services/questionBankService';
 import { extractQuestionsFromExam } from '../services/qualityCheckerService';
 import { renderMathInHtml, renderMathForWordExport } from '../services/mathRenderer';
 
+import {
+    extractMcqQuestionsFromExamText,
+    exportToQuizizzExcel,
+    exportToKahootExcel,
+    exportToGoogleFormsExcel,
+    runInlineAiEdit,
+    type ClassroomQuizQuestion,
+} from '../services/teacherToolsService';
+import { CloudUpload, Gamepad2, FileSpreadsheet, Wand2, Loader2, X } from 'lucide-react';
+
 declare const JSZip: any;
 
 interface ResultsDisplayProps {
     result: ExamResult;
     onRegenerate: () => void;
+    onLaunchGameWithQuestions?: (questions: ClassroomQuizQuestion[]) => void;
+    onSaveToCloud?: (combinedContent: string) => void;
+    onSaveQuestionsToCloud?: (questions: QuestionItem[]) => void;
+    isSavingCloud?: boolean;
 }
 
 type Tab = 'exam' | 'answerKey' | 'gradingGuide' | 'matrix' | 'specification';
@@ -208,7 +222,14 @@ const ContentRenderer: React.FC<{ content: string }> = ({ content }) => {
 };
 
 
-const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ result, onRegenerate }) => {
+const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
+    result,
+    onRegenerate,
+    onLaunchGameWithQuestions,
+    onSaveToCloud,
+    onSaveQuestionsToCloud,
+    isSavingCloud = false,
+}) => {
     const [activeTab, setActiveTab] = useState<Tab>('exam');
     const [isEditing, setIsEditing] = useState<boolean>(false);
     const [editedResults, setEditedResults] = useState<ExamResult>(result);
@@ -217,6 +238,13 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ result, onRegenerate })
     const [isShuffleModalOpen, setIsShuffleModalOpen] = useState<boolean>(false);
     const [isQualityModalOpen, setIsQualityModalOpen] = useState<boolean>(false);
     const [bankSaveSuccess, setBankSaveSuccess] = useState<string | null>(null);
+    const [showPlatformExport, setShowPlatformExport] = useState<boolean>(false);
+
+    // Inline AI Quick-Edit state
+    const [selectedText, setSelectedText] = useState<string>('');
+    const [customAiPrompt, setCustomAiPrompt] = useState<string>('');
+    const [isAiEditing, setIsAiEditing] = useState<boolean>(false);
+    const [aiEditError, setAiEditError] = useState<string | null>(null);
 
     useEffect(() => {
         // Đảm bảo có mục gradingGuide nếu đề cũ chưa có
@@ -343,8 +371,95 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ result, onRegenerate })
         }
 
         const count = saveMultipleQuestionsToBank(questions, 'THCS');
+        if (onSaveQuestionsToCloud) {
+            onSaveQuestionsToCloud(questions);
+        }
         setBankSaveSuccess(`Đã lưu thành công ${count} câu hỏi vào Ngân hàng!`);
         setTimeout(() => setBankSaveSuccess(null), 3000);
+    };
+
+    const getExtractedMcqs = () =>
+        extractMcqQuestionsFromExamText(editedResults.exam, editedResults.answerKey);
+
+    const handleExportQuizPlatform = (platform: 'quizizz' | 'kahoot' | 'gforms') => {
+        const mcqs = getExtractedMcqs();
+        if (mcqs.length === 0) {
+            setBankSaveSuccess('Đề hiện tại chưa có câu trắc nghiệm 4 lựa chọn A/B/C/D để xuất.');
+            setTimeout(() => setBankSaveSuccess(null), 3500);
+            setShowPlatformExport(false);
+            return;
+        }
+        if (platform === 'quizizz') exportToQuizizzExcel(mcqs, 'De_Kiem_Tra');
+        else if (platform === 'kahoot') exportToKahootExcel(mcqs, 'De_Kiem_Tra');
+        else exportToGoogleFormsExcel(mcqs, 'De_Kiem_Tra');
+        setShowPlatformExport(false);
+        setBankSaveSuccess(`Đã xuất ${mcqs.length} câu hỏi sang mẫu ${platform === 'quizizz' ? 'Quizizz' : platform === 'kahoot' ? 'Kahoot' : 'Google Forms'} (.xlsx)!`);
+        setTimeout(() => setBankSaveSuccess(null), 3000);
+    };
+
+    const handleLaunchClassroomGame = () => {
+        if (!onLaunchGameWithQuestions) return;
+        const mcqs = getExtractedMcqs();
+        onLaunchGameWithQuestions(mcqs);
+    };
+
+    const handleSaveExamCloud = () => {
+        if (!onSaveToCloud) return;
+        const combined = [
+            '# PHẦN 1: ĐỀ KIỂM TRA',
+            editedResults.exam,
+            '# PHẦN 2: ĐÁP ÁN',
+            editedResults.answerKey,
+            '# PHẦN 3: HƯỚNG DẪN CHẤM',
+            editedResults.gradingGuide || '',
+            '# PHẦN 4: MA TRẬN ĐỀ',
+            editedResults.matrix,
+            '# PHẦN 5: BẢN ĐẶC TẢ',
+            editedResults.specification,
+        ].join('\n\n');
+        onSaveToCloud(combined);
+    };
+
+    const handleSelectionCapture = () => {
+        if (isEditing) return;
+        const sel = window.getSelection();
+        const text = sel ? sel.toString().trim() : '';
+        if (text.length >= 10 && text.length <= 2500) {
+            setSelectedText(text);
+            setAiEditError(null);
+        }
+    };
+
+    const handleRunInlineAiEdit = async (actionLabel: string, customInstruction?: string) => {
+        if (!selectedText.trim()) return;
+        setIsAiEditing(true);
+        setAiEditError(null);
+        try {
+            const rewritten = await runInlineAiEdit({
+                selectedText,
+                actionLabel,
+                customInstruction,
+                docContext: `Đề kiểm tra – ${tabConfig.find((t) => t.id === activeTab)?.label || activeTab}`,
+            });
+            if (rewritten) {
+                const current = editedResults[activeTab] || '';
+                const nextContent = current.includes(selectedText)
+                    ? current.replace(selectedText, rewritten)
+                    : `${current}\n\n---\n${rewritten}`;
+                setEditedResults((prev) => ({
+                    ...prev,
+                    [activeTab]: nextContent,
+                }));
+                setSelectedText('');
+                setCustomAiPrompt('');
+                setBankSaveSuccess('AI đã cập nhật đoạn nội dung vừa chọn!');
+                setTimeout(() => setBankSaveSuccess(null), 3000);
+            }
+        } catch (err) {
+            setAiEditError(err instanceof Error ? err.message : 'Không thể sửa bằng AI lúc này.');
+        } finally {
+            setIsAiEditing(false);
+        }
     };
 
     const handlePrint = () => {
@@ -435,16 +550,79 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ result, onRegenerate })
                         {/* Nút Trộn đề 4 mã */}
                         <button
                             onClick={() => setIsShuffleModalOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl transition shadow-2xs font-bold text-xs sm:text-sm active:scale-95 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl transition shadow-2xs font-bold text-xs sm:text-sm active:scale-95 cursor-pointer whitespace-nowrap"
                             title="Trộn đề thành 4 mã đề (101, 102, 103, 104) kèm ma trận đáp án"
                         >
                             <span>🔀</span>
                             <span>Trộn đề (4 Mã)</span>
                         </button>
+
+                        {/* Xuất Quizizz / Kahoot / Google Forms */}
+                        <div className="relative">
+                            <button
+                                type="button"
+                                onClick={() => setShowPlatformExport((v) => !v)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-xl transition shadow-2xs font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
+                                title="Xuất file Excel mẫu chuẩn cho Quizizz, Kahoot, Google Forms"
+                            >
+                                <FileSpreadsheet className="w-4 h-4" />
+                                <span>Quizizz / Kahoot</span>
+                            </button>
+                            {showPlatformExport && (
+                                <div className="absolute left-0 mt-1.5 w-52 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-30">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleExportQuizPlatform('quizizz')}
+                                        className="w-full text-left px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer"
+                                    >
+                                        Xuất mẫu Quizizz (.xlsx)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleExportQuizPlatform('kahoot')}
+                                        className="w-full text-left px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer"
+                                    >
+                                        Xuất mẫu Kahoot (.xlsx)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleExportQuizPlatform('gforms')}
+                                        className="w-full text-left px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer"
+                                    >
+                                        Xuất mẫu Google Forms (.xlsx)
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
+                        {onLaunchGameWithQuestions && (
+                            <button
+                                type="button"
+                                onClick={handleLaunchClassroomGame}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-xl transition shadow-2xs font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap"
+                                title="Đưa câu hỏi của đề này vào Trò chơi tương tác trên lớp"
+                            >
+                                <Gamepad2 className="w-4 h-4" />
+                                <span>Chơi Game</span>
+                            </button>
+                        )}
                     </div>
 
-                    {/* Nhóm xuất file và thao tác: Sao chép, In ấn, .Docx, Tải ZIP, Tạo lại */}
+                    {/* Nhóm xuất file và thao tác: Lưu Đám mây, Sao chép, In ấn, .Docx, Tải ZIP, Tạo lại */}
                     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        {onSaveToCloud && (
+                            <button
+                                type="button"
+                                onClick={handleSaveExamCloud}
+                                disabled={isSavingCloud}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl transition shadow-2xs text-xs sm:text-sm font-semibold active:scale-95 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                                title="Lưu bộ đề này lên Thư viện Đám mây Firebase"
+                            >
+                                {isSavingCloud ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudUpload className="w-4 h-4" />}
+                                <span>Lưu Đám mây</span>
+                            </button>
+                        )}
+
                         {/* Nút Sao chép */}
                         <button
                             onClick={handleCopy}
@@ -540,7 +718,81 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ result, onRegenerate })
                     />
                 </div>
             ) : (
-                <div id="print-area" className="p-3.5 sm:p-6 bg-white dark:bg-slate-900 transition-colors">
+                <div id="print-area" onMouseUp={handleSelectionCapture} className="p-3.5 sm:p-6 bg-white dark:bg-slate-900 transition-colors">
+                    {/* Inline AI Quick-Edit Hint & Floating Bar */}
+                    <div className="mb-3 print:hidden flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 text-xs text-slate-600 dark:text-slate-300">
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                            <Wand2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                            Mẹo: Bôi đen bất kỳ câu hỏi hoặc đoạn văn nào bên dưới để AI sửa nhanh tại chỗ.
+                        </span>
+                    </div>
+
+                    {selectedText && (
+                        <div className="mb-4 print:hidden p-3.5 rounded-2xl bg-indigo-50/90 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-700 shadow-sm space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                    <p className="text-xs font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
+                                        <Wand2 className="w-3.5 h-3.5" />
+                                        Chỉnh sửa nhanh bằng AI (đã chọn {selectedText.length} ký tự)
+                                    </p>
+                                    <p className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                                        “{selectedText.slice(0, 140)}{selectedText.length > 140 ? '...' : ''}”
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedText('')}
+                                    className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                                    aria-label="Đóng thanh sửa AI"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                                {[
+                                    'Đổi câu hỏi khác cùng mức độ',
+                                    'Tăng độ khó (Vận dụng)',
+                                    'Làm ngắn gọn, dễ hiểu hơn',
+                                    'Chỉnh sửa câu hỏi gắn thực tế',
+                                ].map((preset) => (
+                                    <button
+                                        key={preset}
+                                        type="button"
+                                        disabled={isAiEditing}
+                                        onClick={() => handleRunInlineAiEdit(preset)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-indigo-600 hover:text-white text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                                    >
+                                        {preset}
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="text"
+                                    value={customAiPrompt}
+                                    onChange={(e) => setCustomAiPrompt(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' && customAiPrompt.trim() && !isAiEditing) {
+                                            handleRunInlineAiEdit('Tùy chỉnh theo yêu cầu giáo viên', customAiPrompt);
+                                        }
+                                    }}
+                                    placeholder="Hoặc nhập yêu cầu riêng (VD: Đổi số liệu khác và giữ nguyên đáp án B)..."
+                                    className="flex-1 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                />
+                                <button
+                                    type="button"
+                                    disabled={isAiEditing || !customAiPrompt.trim()}
+                                    onClick={() => handleRunInlineAiEdit('Tùy chỉnh theo yêu cầu giáo viên', customAiPrompt)}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                                >
+                                    {isAiEditing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                                    <span>Sửa ngay</span>
+                                </button>
+                            </div>
+                            {aiEditError && <p className="text-xs text-rose-600 dark:text-rose-400">{aiEditError}</p>}
+                        </div>
+                    )}
+
                     <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-4 print:block hidden">{tabConfig.find(t=>t.id === activeTab)?.label}</h2>
                     <div className="prose max-w-none">
                         <ContentRenderer content={contentToDisplay} />

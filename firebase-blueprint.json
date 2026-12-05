@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "TeacherProfile": {
+      "title": "TeacherProfile",
+      "description": "Private profile of an authenticated teacher using EduAI cloud sync.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "Cloud-synced teacher document (lesson plan, exam, worksheet, rubric, STEM plan, SKKN, curriculum plan, or class script).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "docType": {
+          "type": "string",
+          "enum": ["lessonPlan", "exam", "worksheet", "rubric", "stem", "curriculum", "skkn", "classScript", "upgradedDoc"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "grade": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "chapter": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 10 short topic tags"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "docType", "title", "subject", "grade", "content", "createdAt", "updatedAt"]
+    },
+    "BankQuestion": {
+      "title": "BankQuestion",
+      "description": "Cloud-synced personal question bank item owned by a teacher.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "grade": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "chapter": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "cognitiveLevel": {
+          "type": "string",
+          "enum": ["Biết", "Hiểu", "Vận dụng", "Vận dụng cao"]
+        },
+        "questionType": {
+          "type": "string",
+          "enum": ["TNKQ", "Đúng/Sai", "Trả lời ngắn", "Tự luận"]
+        },
+        "questionText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "options": {
+          "type": "array",
+          "description": "Up to 6 answer options"
+        },
+        "answer": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 10 short topic tags"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "subject", "grade", "cognitiveLevel", "questionType", "questionText", "answer", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/TeacherProfile" },
+      "description": "Authenticated teacher's private profile (PII isolated to owner only)."
+    },
+    "/users/{userId}/libraryItems/{itemId}": {
+      "schema": { "$ref": "#/entities/LibraryItem" },
+      "description": "Teacher's personal cloud-synced lesson plans, exams, worksheets, rubrics, STEM plans, and professional documents."
+    },
+    "/users/{userId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/BankQuestion" },
+      "description": "Teacher's personal cloud-synced question bank."
+    }
+  }
+}

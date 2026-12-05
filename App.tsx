@@ -36,11 +36,41 @@ import {
   type GlobalStats,
 } from './services/analyticsService';
 import FeedbackModal from './components/FeedbackModal';
+import ClassroomToolsHub from './components/ClassroomToolsHub';
+import AssessmentAnalyticsHub from './components/AssessmentAnalyticsHub';
+import ProfessionalDocsHub from './components/ProfessionalDocsHub';
+import CloudLibraryHub from './components/CloudLibraryHub';
+import ErrorBoundary from './components/ErrorBoundary';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { auth } from './services/firebase';
+import {
+  type CloudDocType,
+  type CloudLibraryItem,
+  saveCloudLibraryItem,
+  saveCloudQuestion,
+  signInTeacherWithGoogle,
+  signOutTeacher,
+} from './services/cloudLibraryService';
+import {
+  extractMcqQuestionsFromExamText,
+  type ClassroomQuizQuestion,
+} from './services/teacherToolsService';
+import {
+  FileText,
+  BookOpen,
+  Gamepad2,
+  BarChart3,
+  FolderKanban,
+  Cloud,
+  LogIn,
+} from 'lucide-react';
+
+type MainMenuTab = 'exam' | 'lessonPlan' | 'classroom' | 'assessment' | 'docs' | 'cloud';
 
 /* --------------------------- Header --------------------------- */
 const Header: React.FC<{
-  activeMenu: 'exam' | 'lessonPlan';
-  setActiveMenu: (menu: 'exam' | 'lessonPlan') => void;
+  activeMenu: MainMenuTab;
+  setActiveMenu: (menu: MainMenuTab) => void;
   onGuideClick: () => void;
   onHistoryClick: () => void;
   onFeedbackClick: () => void;
@@ -50,6 +80,8 @@ const Header: React.FC<{
   globalInteractions: number;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
+  cloudUser: User | null;
+  onSignInGoogle: () => void;
 }> = ({
   activeMenu,
   setActiveMenu,
@@ -58,10 +90,10 @@ const Header: React.FC<{
   onFeedbackClick,
   examHistoryCount,
   lessonPlanHistoryCount,
-  globalVisits,
-  globalInteractions,
   isDarkMode,
   onToggleDarkMode,
+  cloudUser,
+  onSignInGoogle,
 }) => (
   <header
     className="
@@ -138,6 +170,38 @@ const Header: React.FC<{
             <span className="hidden sm:inline">Góp ý</span>
           </button>
 
+          {/* Cloud Auth quick button */}
+          {cloudUser ? (
+            <button
+              type="button"
+              onClick={() => setActiveMenu('cloud')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer text-xs font-semibold whitespace-nowrap"
+              title={`Đã đăng nhập: ${cloudUser.email || cloudUser.displayName}`}
+            >
+              {cloudUser.photoURL ? (
+                <img
+                  src={cloudUser.photoURL}
+                  alt={cloudUser.displayName || 'GV'}
+                  className="w-4 h-4 rounded-full"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <Cloud className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden md:inline max-w-[100px] truncate">{cloudUser.displayName || 'Đám mây'}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onSignInGoogle}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition cursor-pointer text-xs font-semibold whitespace-nowrap"
+              title="Đăng nhập Google để đồng bộ Giáo án & Ngân hàng câu hỏi lên Đám mây"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Đăng nhập</span>
+            </button>
+          )}
+
           {/* Avatar link */}
           <a
             href="https://www.facebook.com/vhh0106/"
@@ -151,32 +215,37 @@ const Header: React.FC<{
         </div>
       </div>
 
-      {/* 2 Navigation Menus */}
-      <div className="mt-2.5 pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center gap-2">
-        <button
-          onClick={() => setActiveMenu('exam')}
-          className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer ${
-            activeMenu === 'exam'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-          }`}
-        >
-          <span>📝</span>
-          <span>1. Tạo Đề Kiểm Tra</span>
-        </button>
-
-        <button
-          onClick={() => setActiveMenu('lessonPlan')}
-          className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer ${
-            activeMenu === 'lessonPlan'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-          }`}
-        >
-          <span>📖</span>
-          <span>2. Soạn Kế Hoạch Bài Dạy</span>
-        </button>
-      </div>
+      {/* 6 Navigation Menus - Single Line Scrollable */}
+      <nav aria-label="Chức năng chính" className="mt-2.5 pt-2.5 border-t border-slate-200/80 dark:border-slate-800 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1.5 sm:gap-2 w-max min-w-full">
+          {[
+            { id: 'exam' as MainMenuTab, label: 'Đề kiểm tra', icon: FileText, activeClass: 'bg-indigo-600 text-white shadow-sm' },
+            { id: 'lessonPlan' as MainMenuTab, label: 'Soạn KHBD', icon: BookOpen, activeClass: 'bg-emerald-600 text-white shadow-sm' },
+            { id: 'classroom' as MainMenuTab, label: 'Dạy học & Trò chơi', icon: Gamepad2, activeClass: 'bg-rose-600 text-white shadow-sm' },
+            { id: 'assessment' as MainMenuTab, label: 'Đánh giá & Phổ điểm', icon: BarChart3, activeClass: 'bg-amber-600 text-white shadow-sm' },
+            { id: 'docs' as MainMenuTab, label: 'Hồ sơ & Cải tiến', icon: FolderKanban, activeClass: 'bg-violet-600 text-white shadow-sm' },
+            { id: 'cloud' as MainMenuTab, label: 'Thư viện Đám mây', icon: Cloud, activeClass: 'bg-sky-600 text-white shadow-sm' },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeMenu === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveMenu(tab.id)}
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? tab.activeClass
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   </header>
 );
@@ -537,8 +606,18 @@ const ErrorMessage: React.FC<{ message: string; onRetry?: () => void }> = ({ mes
 
 /* ------------------------------ App ------------------------------ */
 const App: React.FC = () => {
-  // Top-level active menu: 'exam' (Tạo đề kiểm tra) | 'lessonPlan' (Soạn kế hoạch bài dạy)
-  const [activeMenu, setActiveMenu] = useState<'exam' | 'lessonPlan'>('exam');
+  const [activeMenu, setActiveMenu] = useState<MainMenuTab>('exam');
+
+  /* ---------- CLOUD AUTH & CROSS-TAB HANDOFF STATE ---------- */
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [isSavingCloud, setIsSavingCloud] = useState<boolean>(false);
+  const [cloudRefreshTrigger, setCloudRefreshTrigger] = useState<number>(0);
+
+  const [classroomInitialSubTool, setClassroomInitialSubTool] = useState<'games' | 'worksheet' | 'rubric' | 'stem'>('games');
+  const [classroomQuizQuestions, setClassroomQuizQuestions] = useState<ClassroomQuizQuestion[] | undefined>(undefined);
+  const [classroomSourcePlan, setClassroomSourcePlan] = useState<string>('');
+  const [classroomMountKey, setClassroomMountKey] = useState<number>(0);
 
   /* ---------- EXAM STATE ---------- */
   const [formData, setFormData] = useState<ExamFormData>({
@@ -663,12 +742,180 @@ const App: React.FC = () => {
     setSavedExams(getSavedExams());
     setSavedLessonPlans(getSavedLessonPlans());
 
+    // Firebase Auth observer
+    const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
+      setCloudUser(u);
+      setAuthLoading(false);
+    });
+
     return () => {
       window.removeEventListener(STATS_UPDATED_EVENT, handleStatsUpdated);
       window.removeEventListener('focus', handleWindowFocus);
       window.clearInterval(pollInterval);
+      unsubscribeAuth();
     };
   }, []);
+
+  /* ---------- CLOUD AUTH & SAVE HANDLERS ---------- */
+  const handleSignInGoogle = async () => {
+    try {
+      const signedInUser = await signInTeacherWithGoogle();
+      setCloudUser(signedInUser);
+      setCloudRefreshTrigger((n) => n + 1);
+      setToastMessage({
+        text: `Chào mừng ${signedInUser.displayName || signedInUser.email}! Đã kết nối Thư viện Đám mây.`,
+        type: 'success',
+      });
+    } catch (err) {
+      setToastMessage({
+        text: err instanceof Error ? err.message : 'Không thể đăng nhập Google lúc này.',
+        type: 'info',
+      });
+    }
+  };
+
+  const handleSignOutGoogle = async () => {
+    try {
+      await signOutTeacher();
+      setCloudUser(null);
+      setToastMessage({ text: 'Đã đăng xuất khỏi Thư viện Đám mây.', type: 'info' });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSaveDocToCloud = async (doc: {
+    docType: CloudDocType;
+    title: string;
+    subject: string;
+    grade: string;
+    chapter?: string;
+    tags?: string[];
+    content: string;
+  }) => {
+    let targetUser = cloudUser;
+    if (!targetUser) {
+      try {
+        targetUser = await signInTeacherWithGoogle();
+        setCloudUser(targetUser);
+      } catch {
+        setToastMessage({
+          text: 'Thầy/cô cần đăng nhập Google để lưu tài liệu lên Thư viện Đám mây.',
+          type: 'info',
+        });
+        return;
+      }
+    }
+
+    setIsSavingCloud(true);
+    try {
+      await saveCloudLibraryItem(targetUser, doc);
+      setCloudRefreshTrigger((n) => n + 1);
+      setToastMessage({
+        text: `Đã lưu "${doc.title}" lên Thư viện Đám mây!`,
+        type: 'success',
+      });
+    } catch (err) {
+      setToastMessage({
+        text: err instanceof Error ? err.message : 'Lưu Đám mây thất bại, vui lòng thử lại.',
+        type: 'info',
+      });
+    } finally {
+      setIsSavingCloud(false);
+    }
+  };
+
+  const handleSaveQuestionsToCloud = async (questions: import('./types').QuestionItem[]) => {
+    if (!cloudUser || questions.length === 0) return;
+    try {
+      const batch = questions.slice(0, 20);
+      await Promise.all(
+        batch.map((q) => {
+          const cogLevel =
+            q.level === 'Thông hiểu'
+              ? 'Hiểu'
+              : q.level === 'Vận dụng'
+                ? 'Vận dụng'
+                : q.level === 'Vận dụng cao'
+                  ? 'Vận dụng cao'
+                  : 'Biết';
+          const qType =
+            q.questionType.includes('Đúng') || q.questionType.includes('Sai')
+              ? 'Đúng/Sai'
+              : q.questionType.includes('ngắn')
+                ? 'Trả lời ngắn'
+                : q.questionType.includes('Tự luận')
+                  ? 'Tự luận'
+                  : 'TNKQ';
+          return saveCloudQuestion(cloudUser, {
+            subject: q.subject || formData.subject,
+            grade: q.grade || formData.grade,
+            chapter: q.topic || formData.knowledgeContent.slice(0, 80),
+            cognitiveLevel: cogLevel,
+            questionType: qType,
+            questionText: q.question,
+            options: q.options,
+            answer: q.correctAnswer,
+          });
+        })
+      );
+      setCloudRefreshTrigger((n) => n + 1);
+    } catch {
+      // Local question bank already succeeded; cloud sync is best-effort
+    }
+  };
+
+  const handleOpenCloudLibraryItem = (item: CloudLibraryItem) => {
+    if (item.docType === 'lessonPlan') {
+      setLessonPlanFormData((prev) => ({
+        ...prev,
+        subject: item.subject || prev.subject,
+        grade: item.grade || prev.grade,
+        lessonName: item.title || prev.lessonName,
+      }));
+      setLessonPlanResult(item.content);
+      setActiveMenu('lessonPlan');
+      setToastMessage({ text: `Đã mở lại KHBD "${item.title}" từ Đám mây.`, type: 'info' });
+    } else if (item.docType === 'exam') {
+      setExamResult({
+        exam: item.content,
+        answerKey: 'Xem trong nội dung bộ đề đã lưu hoặc dùng tab Đề kiểm tra.',
+        gradingGuide: 'Xem trong nội dung bộ đề đã lưu.',
+        matrix: 'Xem trong nội dung bộ đề đã lưu.',
+        specification: 'Xem trong nội dung bộ đề đã lưu.',
+      });
+      setActiveMenu('exam');
+      setToastMessage({ text: `Đã mở lại đề "${item.title}" từ Đám mây.`, type: 'info' });
+    }
+  };
+
+  const handleLaunchGameFromExam = (questions: ClassroomQuizQuestion[]) => {
+    setClassroomInitialSubTool('games');
+    setClassroomQuizQuestions(questions.length > 0 ? questions : undefined);
+    setClassroomMountKey((k) => k + 1);
+    setActiveMenu('classroom');
+    setToastMessage({
+      text:
+        questions.length > 0
+          ? `Đã nạp ${questions.length} câu hỏi từ đề kiểm tra sang Trò chơi trên lớp!`
+          : 'Đang mở Trò chơi trên lớp — thầy/cô có thể nhờ AI sinh nhanh bộ câu hỏi mới.',
+      type: 'success',
+    });
+  };
+
+  const handleOpenClassroomFromLessonPlan = (subTool: 'worksheet' | 'games', planText: string) => {
+    setClassroomInitialSubTool(subTool);
+    setClassroomSourcePlan(planText);
+    setClassroomMountKey((k) => k + 1);
+    setActiveMenu('classroom');
+    setToastMessage({
+      text:
+        subTool === 'worksheet'
+          ? 'Đã chuyển giáo án sang công cụ tạo Phiếu học tập A4 phân hóa!'
+          : 'Đã mở Trò chơi ôn bài — sẵn sàng tạo câu hỏi từ bài dạy!',
+      type: 'info',
+    });
+  };
 
   // Auto-dismiss toast
   useEffect(() => {
@@ -913,7 +1160,11 @@ const App: React.FC = () => {
           globalInteractions={generationClicks}
           isDarkMode={isDarkMode}
           onToggleDarkMode={toggleDarkMode}
+          cloudUser={cloudUser}
+          onSignInGoogle={handleSignInGoogle}
         />
+
+        <ErrorBoundary>
 
         {/* ========================================================================= */}
         {/* MENU 1: TẠO ĐỀ KIỂM TRA (CV 7991 & TT 27) */}
@@ -987,6 +1238,19 @@ const App: React.FC = () => {
                   <ResultsDisplay
                     result={examResult}
                     onRegenerate={() => handleStartExamGeneration(formData)}
+                    onLaunchGameWithQuestions={handleLaunchGameFromExam}
+                    onSaveQuestionsToCloud={handleSaveQuestionsToCloud}
+                    isSavingCloud={isSavingCloud}
+                    onSaveToCloud={(combined) =>
+                      handleSaveDocToCloud({
+                        docType: 'exam',
+                        title: `Đề ${formData.subject} ${formData.grade} (${formData.duration} phút)`,
+                        subject: formData.subject,
+                        grade: formData.grade,
+                        chapter: formData.knowledgeContent.slice(0, 100),
+                        content: combined,
+                      })
+                    }
                   />
                 )}
               </div>
@@ -1103,12 +1367,88 @@ const App: React.FC = () => {
                     onEditParameters={() => {
                       document.getElementById('lesson-plan-form-section')?.scrollIntoView({ behavior: 'smooth' });
                     }}
+                    onOpenWorksheetFromPlan={(planText) => handleOpenClassroomFromLessonPlan('worksheet', planText)}
+                    onOpenGameFromPlan={(planText) => handleOpenClassroomFromLessonPlan('games', planText)}
+                    isSavingCloud={isSavingCloud}
+                    onSaveToCloud={(planText) =>
+                      handleSaveDocToCloud({
+                        docType: 'lessonPlan',
+                        title: `${lessonPlanFormData.lessonName} (${lessonPlanFormData.subject} ${lessonPlanFormData.grade})`,
+                        subject: lessonPlanFormData.subject,
+                        grade: lessonPlanFormData.grade,
+                        chapter: lessonPlanFormData.week || '',
+                        content: planText,
+                      })
+                    }
                   />
                 )}
               </div>
             </main>
           </div>
         )}
+
+        {/* ========================================================================= */}
+        {/* MENU 3: DẠY HỌC & TRÒ CHƠI (Game, Phiếu A4 phân hóa, Rubric, STEM 5E) */}
+        {/* ========================================================================= */}
+        {activeMenu === 'classroom' && (
+          <div className="animate-fade-in">
+            <ClassroomToolsHub
+              key={classroomMountKey}
+              initialSubTool={classroomInitialSubTool}
+              initialQuizQuestions={classroomQuizQuestions}
+              sourceLessonPlanText={classroomSourcePlan || lessonPlanResult || ''}
+              defaultSubject={lessonPlanFormData.subject || formData.subject}
+              defaultGrade={lessonPlanFormData.grade || formData.grade}
+              defaultLessonName={lessonPlanFormData.lessonName}
+              onImportFromExam={() =>
+                examResult ? extractMcqQuestionsFromExamText(examResult.exam, examResult.answerKey) : []
+              }
+              onSaveDocToCloud={handleSaveDocToCloud}
+              isSavingCloud={isSavingCloud}
+            />
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* MENU 4: ĐÁNH GIÁ & PHỔ ĐIỂM (Nhận xét học bạ TT27/TT22 & Phân tích điểm) */}
+        {/* ========================================================================= */}
+        {activeMenu === 'assessment' && (
+          <div className="animate-fade-in">
+            <AssessmentAnalyticsHub
+              onSaveDocToCloud={handleSaveDocToCloud}
+              isSavingCloud={isSavingCloud}
+            />
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* MENU 5: HỒ SƠ & CẢI TIẾN (KHDH PL1/PL3, SKKN, Kịch bản SHL/PH, Word/PDF) */}
+        {/* ========================================================================= */}
+        {activeMenu === 'docs' && (
+          <div className="animate-fade-in">
+            <ProfessionalDocsHub
+              onSaveDocToCloud={handleSaveDocToCloud}
+              isSavingCloud={isSavingCloud}
+            />
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* MENU 6: THƯ VIỆN ĐÁM MÂY & NGÂN HÀNG CÂU HỎI (Firebase Auth + Firestore) */}
+        {/* ========================================================================= */}
+        {activeMenu === 'cloud' && (
+          <div className="animate-fade-in">
+            <CloudLibraryHub
+              user={cloudUser}
+              authLoading={authLoading}
+              onSignIn={handleSignInGoogle}
+              onSignOut={handleSignOutGoogle}
+              onOpenLibraryItem={handleOpenCloudLibraryItem}
+              refreshTrigger={cloudRefreshTrigger}
+            />
+          </div>
+        )}
+        </ErrorBoundary>
       </div>
 
       {/* Floating Toast Notification */}
