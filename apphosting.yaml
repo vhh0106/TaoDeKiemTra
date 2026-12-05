@@ -1,0 +1,18 @@
+# Cấu hình Firebase App Hosting (chạy trọn bộ Express + Vite với GEMINI_API_KEY bảo mật phía máy chủ)
+runConfig:
+  cpu: 1
+  memoryMiB: 512
+  minInstances: 0
+  maxInstances: 4
+  concurrency: 80
+
+env:
+  - variable: NODE_ENV
+    value: production
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: GEMINI_API_KEY
+    secret: GEMINI_API_KEY
+    availability:
+      - RUNTIME

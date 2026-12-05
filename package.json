@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "start": "node server.ts",
     "lint": "tsc --noEmit",
-    "encode-key": "node scripts/encodeKey.js"
+    "encode-key": "node scripts/encodeKey.js",
+    "deploy:firebase": "npm run build && firebase deploy --only hosting"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

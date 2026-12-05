@@ -146,6 +146,16 @@ export async function postAiStream(
       // 2. Phản hồi JSON thông thường hoặc lỗi JSON
       const responseText = await response.text();
       const trimmed = responseText.trim();
+
+      // 2a. Trên Firebase Hosting / máy chủ SPA tĩnh có rewrite (** -> /index.html), POST /api/* trả về HTML của index.html
+      if (
+        contentType.includes('text/html') &&
+        (trimmed.toLowerCase().startsWith('<!doctype html') || trimmed.includes('<div id="root">'))
+      ) {
+        const { runStaticGeminiFallback } = await import('./staticGeminiFallback');
+        return runStaticGeminiFallback(endpoint, body);
+      }
+
       const looksLikeJson =
         contentType.includes('application/json') ||
         (trimmed.startsWith('{') && trimmed.endsWith('}'));

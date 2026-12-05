@@ -104,12 +104,13 @@ export async function fetchGlobalStats(): Promise<GlobalStats> {
       cache: 'no-store',
       headers: { Accept: 'application/json' },
     });
-    if (res.ok) {
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.ok && ct.includes('application/json')) {
       const data = await res.json();
       if (typeof data?.visits === 'number' && typeof data?.interactions === 'number') {
         return saveAndNotify({ visits: data.visits, interactions: data.interactions });
       }
-    } else if (res.status === 404 || res.status === 405) {
+    } else if (res.status === 404 || res.status === 405 || ct.includes('text/html')) {
       return (await syncStaticAbacus()) || fallback;
     }
   } catch (err) {
@@ -146,7 +147,8 @@ export async function trackPageView(): Promise<GlobalStats> {
       headers: { Accept: 'application/json' },
     });
 
-    if (res.ok) {
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.ok && ct.includes('application/json')) {
       const data = await res.json();
       if (typeof data?.visits === 'number' && typeof data?.interactions === 'number') {
         if (!hasTrackedSession && typeof sessionStorage !== 'undefined') {
@@ -154,7 +156,7 @@ export async function trackPageView(): Promise<GlobalStats> {
         }
         return saveAndNotify({ visits: data.visits, interactions: data.interactions });
       }
-    } else if (res.status === 404 || res.status === 405) {
+    } else if (res.status === 404 || res.status === 405 || ct.includes('text/html')) {
       const synced = await syncStaticAbacus({ hitVisit: !hasTrackedSession });
       if (synced && !hasTrackedSession && typeof sessionStorage !== 'undefined') {
         sessionStorage.setItem(SESSION_KEY, '1');
@@ -190,13 +192,14 @@ export async function trackInteraction(): Promise<number> {
       headers: { Accept: 'application/json' },
     });
 
-    if (res.ok) {
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.ok && ct.includes('application/json')) {
       const data = await res.json();
       if (typeof data?.visits === 'number' && typeof data?.interactions === 'number') {
         saveAndNotify({ visits: data.visits, interactions: data.interactions });
         return data.interactions;
       }
-    } else if (res.status === 404 || res.status === 405) {
+    } else if (res.status === 404 || res.status === 405 || ct.includes('text/html')) {
       const synced = await syncStaticAbacus({ hitInteraction: true });
       if (synced) return synced.interactions;
     }
