@@ -37,10 +37,25 @@ function decodeBackupKey(encoded: string): string {
   }
 }
 
-function resolveStaticApiKey(): string {
-  const envKey = String(import.meta.env.VITE_GEMINI_API_KEY || '').trim();
-  if (envKey) return envKey;
-  return decodeBackupKey(BACKUP_OBFUSCATED_KEY);
+function resolveStaticApiKeys(): string[] {
+  const keys: string[] = [];
+  const pushUnique = (k: string) => {
+    const trimmed = k.trim();
+    if (trimmed && !keys.includes(trimmed)) {
+      keys.push(trimmed);
+    }
+  };
+
+  const envObfuscated = String(import.meta.env.VITE_GEMINI_OBFUSCATED_KEY || '').trim();
+  if (envObfuscated) {
+    pushUnique(decodeBackupKey(envObfuscated));
+  }
+  const envRaw = String(import.meta.env.VITE_GEMINI_API_KEY || '').trim();
+  if (envRaw) {
+    pushUnique(envRaw);
+  }
+  pushUnique(decodeBackupKey(BACKUP_OBFUSCATED_KEY));
+  return keys;
 }
 
 function formatStaticGeminiError(error: unknown, contextLabel: string): string {
@@ -144,15 +159,14 @@ export async function runStaticGeminiFallback(
   endpoint: string,
   body: Record<string, unknown>
 ): Promise<string> {
-  const apiKey = resolveStaticApiKey();
-  if (!apiKey) {
+  const apiKeys = resolveStaticApiKeys();
+  if (apiKeys.length === 0) {
     throw new Error(
-      'Ứng dụng đang chạy trên máy chủ tĩnh (GitHub Pages) nhưng chưa có khóa VITE_GEMINI_API_KEY. Vui lòng cấu hình Secret VITE_GEMINI_API_KEY trong GitHub Repository Settings > Secrets and variables > Actions.'
+      'Ứng dụng đang chạy trên máy chủ tĩnh nhưng chưa có khóa Gemini API. Vui lòng cấu hình Secret VITE_GEMINI_OBFUSCATED_KEY (hoặc VITE_GEMINI_API_KEY) trong GitHub Repository Settings > Secrets and variables > Actions.'
     );
   }
 
   const built = buildRequestFromEndpoint(endpoint, body);
-  const ai = new GoogleGenAI({ apiKey });
 
   // Thử gemini-4-hydrogen trước; nếu API key công khai chưa được cấp quyền model này (404 / not found), tự động chuyển sang gemini-2.5-flash
   const candidateModels: Array<{ name: string; useThinkingLevel: boolean }> = [
@@ -162,54 +176,75 @@ export async function runStaticGeminiFallback(
 
   let lastError: unknown = null;
 
-  for (const modelSpec of candidateModels) {
-    try {
-      const config: {
-        systemInstruction: string;
-        responseMimeType?: string;
-        thinkingConfig?: { thinkingLevel: ThinkingLevel };
-      } = {
-        systemInstruction: built.systemInstruction,
-      };
-      if (built.responseMimeType) {
-        config.responseMimeType = built.responseMimeType;
-      }
-      if (modelSpec.useThinkingLevel) {
-        config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-      }
+  for (const apiKey of apiKeys) {
+    const ai = new GoogleGenAI({ apiKey });
+    let keyRejected = false;
 
-      const stream = await ai.models.generateContentStream({
-        model: modelSpec.name,
-        contents: built.contents,
-        config,
-      });
-
-      let fullText = '';
-      for await (const chunk of stream) {
-        if (chunk.text) {
-          fullText += chunk.text;
+    for (const modelSpec of candidateModels) {
+      try {
+        const config: {
+          systemInstruction: string;
+          responseMimeType?: string;
+          thinkingConfig?: { thinkingLevel: ThinkingLevel };
+        } = {
+          systemInstruction: built.systemInstruction,
+        };
+        if (built.responseMimeType) {
+          config.responseMimeType = built.responseMimeType;
         }
-      }
+        if (modelSpec.useThinkingLevel) {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+        }
 
-      if (fullText.trim().length > 0) {
-        return fullText;
-      }
+        const stream = await ai.models.generateContentStream({
+          model: modelSpec.name,
+          contents: built.contents,
+          config,
+        });
 
-      throw new Error('Mô hình AI trả về kết quả rỗng.');
-    } catch (err: unknown) {
-      lastError = err;
-      const errMsg = String((err as any)?.message || err || '').toLowerCase();
-      const isModelUnavailable =
-        errMsg.includes('404') ||
-        errMsg.includes('not found') ||
-        errMsg.includes('not supported') ||
-        errMsg.includes('invalid argument') ||
-        errMsg.includes('unknown model') ||
-        errMsg.includes('thinkinglevel');
+        let fullText = '';
+        for await (const chunk of stream) {
+          if (chunk.text) {
+            fullText += chunk.text;
+          }
+        }
 
-      if (isModelUnavailable) {
-        continue;
+        if (fullText.trim().length > 0) {
+          return fullText;
+        }
+
+        throw new Error('Mô hình AI trả về kết quả rỗng.');
+      } catch (err: unknown) {
+        lastError = err;
+        const errMsg = String((err as any)?.message || err || '').toLowerCase();
+        const isKeyError =
+          errMsg.includes('api_key_invalid') ||
+          errMsg.includes('api key not valid') ||
+          errMsg.includes('permission_denied') ||
+          errMsg.includes('leaked') ||
+          errMsg.includes('403');
+
+        if (isKeyError) {
+          keyRejected = true;
+          break;
+        }
+
+        const isModelUnavailable =
+          errMsg.includes('404') ||
+          errMsg.includes('not found') ||
+          errMsg.includes('not supported') ||
+          errMsg.includes('invalid argument') ||
+          errMsg.includes('unknown model') ||
+          errMsg.includes('thinkinglevel');
+
+        if (isModelUnavailable) {
+          continue;
+        }
+        break;
       }
+    }
+
+    if (!keyRejected) {
       break;
     }
   }
