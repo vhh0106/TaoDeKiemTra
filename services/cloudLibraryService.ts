@@ -4,6 +4,7 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  updateDoc,
   deleteDoc,
   query,
   where,
@@ -170,8 +171,7 @@ export async function saveCloudLibraryItem(
   const safeTags = clampTags(input.tags);
   const safeContent = clampStr(input.content, 120000, 'Nội dung trống');
 
-  const payload = {
-    ownerId: user.uid,
+  const mutableFields = {
     docType: safeDocType,
     title: safeTitle,
     subject: safeSubject,
@@ -179,12 +179,20 @@ export async function saveCloudLibraryItem(
     ...(safeChapter ? { chapter: safeChapter } : {}),
     ...(safeTags.length > 0 ? { tags: safeTags } : {}),
     content: safeContent,
-    createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
   try {
-    await setDoc(docRef, payload);
+    const existingSnap = input.id ? await getDoc(docRef) : null;
+    if (existingSnap?.exists()) {
+      await updateDoc(docRef, mutableFields);
+    } else {
+      await setDoc(docRef, {
+        ownerId: user.uid,
+        ...mutableFields,
+        createdAt: serverTimestamp(),
+      });
+    }
     return {
       id: itemId,
       ownerId: user.uid,
@@ -195,11 +203,11 @@ export async function saveCloudLibraryItem(
       chapter: safeChapter,
       tags: safeTags,
       content: safeContent,
-      createdAt: new Date().toISOString(),
+      createdAt: existingSnap?.exists() ? formatTs(existingSnap.data()?.createdAt) : new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreError(error, input.id ? OperationType.WRITE : OperationType.CREATE, path);
   }
 }
 
@@ -276,8 +284,7 @@ export async function saveCloudQuestion(
   const safeTags = clampTags(input.tags);
   const safeChapter = clampStr(input.chapter, 150);
 
-  const payload = {
-    ownerId: user.uid,
+  const mutableFields = {
     subject: clampStr(input.subject, 80, 'Chung'),
     grade: clampStr(input.grade, 40, 'Phổ thông'),
     ...(safeChapter ? { chapter: safeChapter } : {}),
@@ -287,29 +294,37 @@ export async function saveCloudQuestion(
     ...(safeOptions.length > 0 ? { options: safeOptions } : {}),
     answer: clampStr(input.answer, 4000),
     ...(safeTags.length > 0 ? { tags: safeTags } : {}),
-    createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
   try {
-    await setDoc(docRef, payload);
+    const existingSnap = input.id ? await getDoc(docRef) : null;
+    if (existingSnap?.exists()) {
+      await updateDoc(docRef, mutableFields);
+    } else {
+      await setDoc(docRef, {
+        ownerId: user.uid,
+        ...mutableFields,
+        createdAt: serverTimestamp(),
+      });
+    }
     return {
       id: qId,
       ownerId: user.uid,
-      subject: payload.subject,
-      grade: payload.grade,
+      subject: mutableFields.subject,
+      grade: mutableFields.grade,
       chapter: safeChapter,
       cognitiveLevel: safeCog,
       questionType: safeQType,
-      questionText: payload.questionText,
+      questionText: mutableFields.questionText,
       options: safeOptions,
-      answer: payload.answer,
+      answer: mutableFields.answer,
       tags: safeTags,
-      createdAt: new Date().toISOString(),
+      createdAt: existingSnap?.exists() ? formatTs(existingSnap.data()?.createdAt) : new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreError(error, input.id ? OperationType.WRITE : OperationType.CREATE, path);
   }
 }
 

@@ -71,36 +71,55 @@ const parseMarkdownTable = (content: string): ParsedTable | null => {
 
 const convertContentToHtml = (content: string): string => {
     if (!content) return '';
+    if (isHtmlContent(content)) {
+        return `<div style="font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.5; color: #000;">${renderMathForWordExport(content)}</div>`;
+    }
     const wordSafeContent = renderMathForWordExport(content);
-    if (isHtmlContent(wordSafeContent)) {
-        return `<div style="font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.5; color: #000;">${wordSafeContent}</div>`;
-    }
-    const parsedTable = parseMarkdownTable(wordSafeContent);
-    if (!parsedTable) {
-        return `<div style="white-space: pre-wrap; font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.5; color: #000;">${wordSafeContent.replace(/\n/g, '<br>')}</div>`;
-    }
-    const { headers, rows } = parsedTable;
-    let html = '<table border="1" style="border-collapse: collapse; width: 100%; font-family: \'Times New Roman\', serif; font-size: 12pt;">';
-    if (headers.length > 0) {
+    const lines = wordSafeContent.split('\n');
+    let html = '<div style="font-family: \'Times New Roman\', serif; font-size: 12pt; line-height: 1.5; color: #000;">';
+    let tableRows: string[][] = [];
+
+    const flushTable = () => {
+        if (tableRows.length === 0) return;
+        const validRows = tableRows.filter(row => !row.every(cell => /^-+$/.test(cell.replace(/:/g, '').trim())) && row.some(cell => cell.trim() !== ''));
+        tableRows = [];
+        if (validRows.length === 0) return;
+        const headers = validRows[0];
+        const rows = validRows.slice(1);
+        html += '<table border="1" style="border-collapse: collapse; width: 100%; margin: 10px 0; font-family: \'Times New Roman\', serif; font-size: 12pt;">';
         html += '<thead><tr style="background-color: #f2f2f2; font-weight: bold;">';
         headers.forEach(cell => { html += `<th style="padding: 8px; text-align: left; vertical-align: top; border: 1px solid #ccc;">${cell}</th>`; });
         html += '</tr></thead>';
-    }
-    if (rows.length > 0) {
-        html += '<tbody>';
-        rows.forEach(row => {
-            html += '<tr>';
-            row.forEach(cell => { html += `<td style="padding: 8px; text-align: left; vertical-align: top; border: 1px solid #ccc;">${cell.replace(/\n/g, '<br>')}</td>`; });
-            if (row.length < headers.length) {
-                for (let i = 0; i < headers.length - row.length; i++) {
-                    html += `<td style="padding: 8px; text-align: left; vertical-align: top; border: 1px solid #ccc;"></td>`;
+        if (rows.length > 0) {
+            html += '<tbody>';
+            rows.forEach(row => {
+                html += '<tr>';
+                for (let i = 0; i < headers.length; i++) {
+                    const cell = row[i] || '';
+                    html += `<td style="padding: 8px; text-align: left; vertical-align: top; border: 1px solid #ccc;">${cell.replace(/\n/g, '<br>')}</td>`;
                 }
-            }
-            html += '</tr>';
-        });
-        html += '</tbody>';
+                html += '</tr>';
+            });
+            html += '</tbody>';
+        }
+        html += '</table>';
+    };
+
+    for (const rawLine of lines) {
+        const trimmed = rawLine.trim();
+        if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+            tableRows.push(trimmed.split('|').slice(1, -1).map(c => c.trim()));
+            continue;
+        }
+        if (tableRows.length > 0) flushTable();
+        if (!trimmed) {
+            html += '<br>';
+        } else {
+            html += `<p style="margin: 3px 0;">${trimmed}</p>`;
+        }
     }
-    html += '</table>';
+    if (tableRows.length > 0) flushTable();
+    html += '</div>';
     return html;
 };
 
@@ -115,108 +134,135 @@ const ContentRenderer: React.FC<{ content: string }> = ({ content }) => {
         );
     }
 
-    const parsedTable = parseMarkdownTable(content);
-    if (!parsedTable) {
-        const lines = content.split('\n');
-        return (
-            <div className="space-y-1 font-sans text-xs sm:text-sm md:text-base leading-relaxed text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 select-text transition-colors">
-                {lines.map((line, idx) => {
-                    const trimmed = line.trim();
-                    if (!trimmed) {
-                        return <div key={idx} className="h-1.5" />;
-                    }
+    const lines = content.split('\n');
+    const blocks: React.ReactNode[] = [];
+    let tableBuffer: string[] = [];
+    let blockKey = 0;
 
-                    // Tiêu đề phần (PHẦN I, PHẦN II, PART 1, SECTION 1, ...)
-                    if (
-                        trimmed.startsWith('PHẦN') ||
-                        trimmed.startsWith('Phần') ||
-                        trimmed.startsWith('PART') ||
-                        trimmed.startsWith('Part') ||
-                        trimmed.startsWith('SECTION') ||
-                        trimmed.startsWith('Section') ||
-                        trimmed.startsWith('##') ||
-                        trimmed.startsWith('#')
-                    ) {
-                        const cleanHeading = trimmed.replace(/^#+\s*/, '');
-                        return (
-                            <div
-                                key={idx}
-                                className="mt-4 mb-2 p-2 sm:p-2.5 bg-indigo-50/90 dark:bg-slate-800/90 rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 font-bold text-xs sm:text-sm md:text-base text-indigo-950 dark:text-indigo-200 flex items-center gap-2"
-                            >
-                                <span className="p-1 bg-indigo-600 text-white rounded-md text-[10px] sm:text-xs">📌</span>
-                                <span className="break-words" dangerouslySetInnerHTML={{ __html: renderMathInHtml(cleanHeading) }} />
-                            </div>
-                        );
-                    }
+    const flushTableBlock = () => {
+        if (tableBuffer.length === 0) return;
+        const parsed = parseMarkdownTable(tableBuffer.join('\n'));
+        const rawLines = [...tableBuffer];
+        tableBuffer = [];
 
-                    // Câu hỏi (Câu 1:, Câu 2., Question 1:, ...)
-                    if (/^(Câu|CÂU|Question|QUESTION)\s+\d+[:.]/i.test(trimmed)) {
-                        return (
-                            <div
-                                key={idx}
-                                className="mt-3 pt-2 font-bold text-xs sm:text-sm md:text-base text-indigo-900 dark:text-indigo-300 border-t border-slate-100 dark:border-slate-800 flex items-start gap-1.5"
-                            >
-                                <span className="break-words leading-relaxed" dangerouslySetInnerHTML={{ __html: renderMathInHtml(trimmed) }} />
-                            </div>
-                        );
-                    }
+        if (!parsed) {
+            rawLines.forEach((rawLine) => {
+                blocks.push(
+                    <p key={`raw-${blockKey++}`} className="my-0.5 leading-relaxed break-words text-slate-700 dark:text-slate-300" dangerouslySetInnerHTML={{ __html: renderMathInHtml(rawLine.trim()) }} />
+                );
+            });
+            return;
+        }
 
-                    // Phương án lựa chọn (A., B., C., D.)
-                    if (/^[A-D]\.\s+/i.test(trimmed)) {
-                        const optLetter = trimmed[0].toUpperCase();
-                        const optText = trimmed.substring(2).trim();
-                        return (
-                            <div
-                                key={idx}
-                                className="flex items-start gap-2 pl-2 sm:pl-4 py-0.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300"
-                            >
-                                <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold text-[11px] shrink-0 mt-0.5">
-                                    {optLetter}
-                                </span>
-                                <span className="break-words leading-relaxed" dangerouslySetInnerHTML={{ __html: renderMathInHtml(optText) }} />
-                            </div>
-                        );
-                    }
-
-                    return (
-                        <p key={idx} className="my-0.5 leading-relaxed break-words text-slate-700 dark:text-slate-300" dangerouslySetInnerHTML={{ __html: renderMathInHtml(trimmed) }} />
-                    );
-                })}
+        const { headers, rows } = parsed;
+        blocks.push(
+            <div key={`tbl-${blockKey++}`} className="my-3 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xs">
+                <div className="sm:hidden bg-indigo-50/90 dark:bg-slate-800 border-b border-indigo-100 dark:border-slate-700 px-3 py-1.5 text-[11px] text-indigo-800 dark:text-indigo-300 font-semibold flex items-center justify-between">
+                    <span>👉 Vuốt ngang để xem đủ cột bảng</span>
+                    <span className="text-[10px] text-indigo-500 dark:text-indigo-400 uppercase tracking-wider font-bold">Bảng</span>
+                </div>
+                <div className="overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
+                    <table className="min-w-[640px] w-full border-collapse text-xs sm:text-sm md:text-base border-separate border-spacing-0">
+                        <thead className="bg-slate-100/90 dark:bg-slate-800/90 sticky top-0">
+                            <tr>
+                                {headers.map((cell, cellIndex) => (
+                                    <th key={cellIndex} scope="col" className="p-2 sm:p-3 text-left font-bold text-slate-800 dark:text-slate-100 border-b-2 border-slate-300 dark:border-slate-700 align-top" dangerouslySetInnerHTML={{ __html: renderMathInHtml(cell) }} />
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody className="bg-white dark:bg-slate-900">
+                            {rows.map((row, rowIndex) => (
+                                <tr key={rowIndex} className="even:bg-white dark:even:bg-slate-900 odd:bg-slate-50/70 dark:odd:bg-slate-850/60 hover:bg-indigo-50/60 dark:hover:bg-slate-800/80 transition-colors">
+                                    {row.map((cell, cellIndex) => (
+                                        <td key={cellIndex} className="p-2 sm:p-3 border-t border-slate-200 dark:border-slate-800 align-top whitespace-pre-wrap text-slate-700 dark:text-slate-300 leading-relaxed break-words" dangerouslySetInnerHTML={{ __html: renderMathInHtml(cell) }} />
+                                    ))}
+                                    {row.length < headers.length && Array.from({ length: headers.length - row.length }).map((_, i) => (
+                                        <td key={`pad-${rowIndex}-${i}`} className="p-2 sm:p-3 border-t border-slate-200 dark:border-slate-800 align-top"></td>
+                                    ))}
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         );
-    }
-    const { headers, rows } = parsedTable;
-    return (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xs">
-            {/* Mobile Swipe Hint */}
-            <div className="sm:hidden bg-indigo-50/90 dark:bg-slate-800 border-b border-indigo-100 dark:border-slate-700 px-3 py-1.5 text-[11px] text-indigo-800 dark:text-indigo-300 font-semibold flex items-center justify-between">
-                <span>👉 Vuốt ngang để xem đủ cột ma trận</span>
-                <span className="text-[10px] text-indigo-500 dark:text-indigo-400 uppercase tracking-wider font-bold">Ma trận đề</span>
-            </div>
+    };
 
-            <div className="overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
-                <table className="min-w-[640px] w-full border-collapse text-xs sm:text-sm md:text-base border-separate border-spacing-0">
-                    <thead className="bg-slate-100/90 dark:bg-slate-800/90 sticky top-0">
-                        <tr>
-                            {headers.map((cell, cellIndex) => (
-                                <th key={cellIndex} scope="col" className="p-2 sm:p-3 text-left font-bold text-slate-800 dark:text-slate-100 border-b-2 border-slate-300 dark:border-slate-700 align-top" dangerouslySetInnerHTML={{ __html: renderMathInHtml(cell) }} />
-                            ))}
-                        </tr>
-                    </thead>
-                    <tbody className="bg-white dark:bg-slate-900">
-                        {rows.map((row, rowIndex) => (
-                             <tr key={rowIndex} className="even:bg-white dark:even:bg-slate-900 odd:bg-slate-50/70 dark:odd:bg-slate-850/60 hover:bg-indigo-50/60 dark:hover:bg-slate-800/80 transition-colors">
-                                {row.map((cell, cellIndex) => (
-                                    <td key={cellIndex} className="p-2 sm:p-3 border-t border-slate-200 dark:border-slate-800 align-top whitespace-pre-wrap text-slate-700 dark:text-slate-300 leading-relaxed break-words" dangerouslySetInnerHTML={{ __html: renderMathInHtml(cell) }} />
-                                ))}
-                                {row.length < headers.length && Array.from({ length: headers.length - row.length }).map((_, i) => 
-                                    <td key={`pad-${rowIndex}-${i}`} className="p-2 sm:p-3 border-t border-slate-200 dark:border-slate-800 align-top"></td>
-                                )}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+    lines.forEach((line) => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+            tableBuffer.push(trimmed);
+            return;
+        }
+        if (tableBuffer.length > 0) flushTableBlock();
+
+        if (!trimmed) {
+            blocks.push(<div key={`sp-${blockKey++}`} className="h-1.5" />);
+            return;
+        }
+
+        if (
+            trimmed.startsWith('PHẦN') ||
+            trimmed.startsWith('Phần') ||
+            trimmed.startsWith('PART') ||
+            trimmed.startsWith('Part') ||
+            trimmed.startsWith('SECTION') ||
+            trimmed.startsWith('Section') ||
+            trimmed.startsWith('##') ||
+            trimmed.startsWith('#')
+        ) {
+            const cleanHeading = trimmed.replace(/^#+\s*/, '');
+            blocks.push(
+                <div
+                    key={`hd-${blockKey++}`}
+                    className="mt-4 mb-2 p-2 sm:p-2.5 bg-indigo-50/90 dark:bg-slate-800/90 rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 font-bold text-xs sm:text-sm md:text-base text-indigo-950 dark:text-indigo-200 flex items-center gap-2"
+                >
+                    <span className="p-1 bg-indigo-600 text-white rounded-md text-[10px] sm:text-xs">📌</span>
+                    <span className="break-words" dangerouslySetInnerHTML={{ __html: renderMathInHtml(cleanHeading) }} />
+                </div>
+            );
+            return;
+        }
+
+        if (/^(Câu|CÂU|Question|QUESTION)\s+\d+[:.]/i.test(trimmed)) {
+            blocks.push(
+                <div
+                    key={`q-${blockKey++}`}
+                    className="mt-3 pt-2 font-bold text-xs sm:text-sm md:text-base text-indigo-900 dark:text-indigo-300 border-t border-slate-100 dark:border-slate-800 flex items-start gap-1.5"
+                >
+                    <span className="break-words leading-relaxed" dangerouslySetInnerHTML={{ __html: renderMathInHtml(trimmed) }} />
+                </div>
+            );
+            return;
+        }
+
+        if (/^[A-D]\.\s+/.test(trimmed)) {
+            const optLetter = trimmed[0].toUpperCase();
+            const optText = trimmed.substring(2).trim();
+            blocks.push(
+                <div
+                    key={`opt-${blockKey++}`}
+                    className="flex items-start gap-2 pl-2 sm:pl-4 py-0.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300"
+                >
+                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold text-[11px] shrink-0 mt-0.5">
+                        {optLetter}
+                    </span>
+                    <span className="break-words leading-relaxed" dangerouslySetInnerHTML={{ __html: renderMathInHtml(optText) }} />
+                </div>
+            );
+            return;
+        }
+
+        blocks.push(
+            <p key={`p-${blockKey++}`} className="my-0.5 leading-relaxed break-words text-slate-700 dark:text-slate-300" dangerouslySetInnerHTML={{ __html: renderMathInHtml(trimmed) }} />
+        );
+    });
+
+    if (tableBuffer.length > 0) flushTableBlock();
+
+    return (
+        <div className="space-y-1 font-sans text-xs sm:text-sm md:text-base leading-relaxed text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 select-text transition-colors">
+            {blocks}
         </div>
     );
 };
@@ -302,23 +348,29 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
 
     const handleExportDocx = () => {
         const tabLabel = tabConfig.find(t => t.id === activeTab)?.label || 'Export';
-        const filename = `${tabLabel.replace(/ & /g, '_').replace(/ /g, '-')}.doc`;
+        const filename = `${tabLabel.replace(/[\\/:*?"<>|]+/g, '').replace(/ & /g, '_').replace(/\s+/g, '-')}.doc`;
 
         const header = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>${tabLabel}</title></head><body>`;
         const footer = "</body></html>";
         const sourceHTML = header + convertContentToHtml(contentToDisplay) + footer;
 
-        const source = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(sourceHTML);
+        const blob = new Blob(['\ufeff', sourceHTML], { type: 'application/msword;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
         const fileDownload = document.createElement("a");
         document.body.appendChild(fileDownload);
-        fileDownload.href = source;
+        fileDownload.href = url;
         fileDownload.download = filename;
         fileDownload.click();
         document.body.removeChild(fileDownload);
+        URL.revokeObjectURL(url);
     };
 
     const handleDownloadZip = async () => {
         if (!editedResults) return;
+        if (typeof JSZip === 'undefined') {
+            alert('Thư viện nén ZIP đang tải hoặc bị chặn bởi mạng. Vui lòng kiểm tra kết nối mạng và thử lại!');
+            return;
+        }
         setIsZipping(true);
 
         try {
@@ -327,7 +379,7 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             const createDocContent = (title: string, content: string) => {
                 const header = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>${title}</title></head><body>`;
                 const footer = "</body></html>";
-                return header + convertContentToHtml(content) + footer;
+                return '\ufeff' + header + convertContentToHtml(content) + footer;
             };
 
             const files = [
@@ -443,9 +495,22 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({
             });
             if (rewritten) {
                 const current = editedResults[activeTab] || '';
-                const nextContent = current.includes(selectedText)
-                    ? current.replace(selectedText, rewritten)
-                    : `${current}\n\n---\n${rewritten}`;
+                let nextContent: string;
+                if (current.includes(selectedText)) {
+                    nextContent = current.replace(selectedText, rewritten);
+                } else {
+                    const firstLine = selectedText.split('\n')[0].trim().slice(0, 40);
+                    const lines = current.split('\n');
+                    const matchIdx = firstLine
+                        ? lines.findIndex((l) => l.replace(/[*_`#]/g, '').includes(firstLine))
+                        : -1;
+                    if (matchIdx !== -1) {
+                        lines.splice(matchIdx, 1, rewritten);
+                        nextContent = lines.join('\n');
+                    } else {
+                        nextContent = `${current}\n\n---\n${rewritten}`;
+                    }
+                }
                 setEditedResults((prev) => ({
                     ...prev,
                     [activeTab]: nextContent,

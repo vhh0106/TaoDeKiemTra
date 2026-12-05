@@ -314,7 +314,13 @@ const ExamForm: React.FC<ExamFormProps> = ({
     value: number
   ) => {
     setFormData((prev) => {
-      const updated = { ...prev };
+      const updated = {
+        ...prev,
+        multipleChoice: { ...prev.multipleChoice },
+        trueFalse: { ...prev.trueFalse },
+        shortAnswer: { ...prev.shortAnswer },
+        essay: { ...prev.essay },
+      };
       updated[type] = { ...updated[type], [field]: value };
 
       if (field === "questionCount") {
@@ -363,10 +369,11 @@ const ExamForm: React.FC<ExamFormProps> = ({
   const loadExamSample = (type: 'tieuhoc' | 'thcs' | 'thpt' | 'tienganh') => {
     if (type === 'tienganh') {
       const isPrimary = formData.schoolLevel === 'Tiểu học';
+      const isHighSchool = formData.schoolLevel === 'THPT';
       setFormData((prev) => ({
         ...prev,
         subject: 'Ngoại ngữ 1 (Tiếng Anh)',
-        grade: isPrimary ? 'Lớp 5' : 'Lớp 8',
+        grade: isPrimary ? 'Lớp 5' : isHighSchool ? 'Lớp 11' : 'Lớp 8',
         textbook: 'Kết nối tri thức với cuộc sống',
         examFormat: 'four_skills',
         duration: 45,
@@ -376,6 +383,8 @@ const ExamForm: React.FC<ExamFormProps> = ({
         essay: { questionCount: 2, percentage: 20, score: 2.0 },
         knowledgeContent: isPrimary
           ? 'Unit 1: All about me! & Unit 2: Our homes (Tiếng Anh 5 Global Success). Vocabulary, phonics, sentence structures, reading and writing.'
+          : isHighSchool
+          ? 'Unit 1: A long and healthy life & Unit 2: The generation gap (Tiếng Anh 11 Global Success). Vocabulary, past simple vs. present perfect, modal verbs, reading and writing.'
           : 'Unit 1: Leisure time & Unit 2: Life in the countryside (Tiếng Anh 8 Global Success). Pronunciation /s/ & /z/, verbs of liking/disliking + V-ing, comparative adverbs.',
         additionalRequirements: 'Đề kiểm tra 4 kỹ năng chuẩn ELT (Listening, Language Focus, Reading, Writing). Kèm audio script bài nghe và thang điểm/hướng dẫn chấm chi tiết.',
       }));
@@ -471,7 +480,13 @@ const ExamForm: React.FC<ExamFormProps> = ({
   // Tự động cân bằng tỉ lệ 100% và 10.0 điểm
   const handleAutoBalance = () => {
     setFormData((prev) => {
-      const updated = { ...prev };
+      const updated = {
+        ...prev,
+        multipleChoice: { ...prev.multipleChoice },
+        trueFalse: { ...prev.trueFalse },
+        shortAnswer: { ...prev.shortAnswer },
+        essay: { ...prev.essay },
+      };
       const types = ['multipleChoice', 'trueFalse', 'shortAnswer', 'essay'] as const;
       const totalQ = types.reduce((s, t) => s + (updated[t].questionCount || 0), 0);
       if (totalQ === 0) {
@@ -529,7 +544,11 @@ const ExamForm: React.FC<ExamFormProps> = ({
   };
 
   useEffect(() => {
-    localStorage.setItem("examConfigurations", JSON.stringify(configurations));
+    try {
+      localStorage.setItem("examConfigurations", JSON.stringify(configurations));
+    } catch (err) {
+      console.warn("Could not save examConfigurations to localStorage:", err);
+    }
   }, [configurations]);
 
   const handleSaveConfig = (name: string) => {
@@ -747,19 +766,19 @@ const ExamForm: React.FC<ExamFormProps> = ({
                 </label>
                 <select
                   id="examType"
-                  value={formData.examType || "Kiểm tra giữa kỳ"}
+                  value={formData.examType || "midterm"}
                   onChange={(e) => handleChange("examType", e.target.value)}
                   className="block w-full px-3 py-2 min-h-11 border border-slate-300 dark:border-slate-700 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
                 >
-                  <option value="Kiểm tra thường xuyên">Kiểm tra thường xuyên</option>
-                  <option value="Kiểm tra 15 phút">Kiểm tra 15 phút</option>
-                  <option value="Kiểm tra giữa kỳ">Kiểm tra giữa kỳ</option>
-                  <option value="Kiểm tra cuối kỳ">Kiểm tra cuối kỳ</option>
-                  <option value="Đề ôn tập">Đề ôn tập</option>
-                  <option value="Đề luyện tập">Đề luyện tập</option>
-                  <option value="Đề khảo sát">Đề khảo sát</option>
-                  <option value="Đề tuyển chọn học sinh">Đề tuyển chọn học sinh</option>
-                  <option value="Đề tự tạo">Đề tự tạo</option>
+                  <option value="regular">Kiểm tra thường xuyên</option>
+                  <option value="15min">Kiểm tra 15 phút</option>
+                  <option value="midterm">Kiểm tra giữa kỳ</option>
+                  <option value="final">Kiểm tra cuối kỳ</option>
+                  <option value="review">Đề ôn tập</option>
+                  <option value="practice">Đề luyện tập</option>
+                  <option value="survey">Đề khảo sát</option>
+                  <option value="selection">Đề tuyển chọn học sinh</option>
+                  <option value="custom">Đề tự tạo</option>
                 </select>
               </div>
 
@@ -1248,16 +1267,22 @@ const ExamForm: React.FC<ExamFormProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {[
-                  { mode: 'strict_doc_only', label: 'Chỉ sử dụng tài liệu đã cung cấp', desc: 'Không tự bổ sung kiến thức ngoài tài liệu' },
-                  { mode: 'doc_and_curriculum', label: 'Tài liệu + Kiến thức phổ thông', desc: 'Ưu tiên tài liệu, bổ sung kiến thức chuẩn GDPT' },
-                  { mode: 'manual_input', label: 'Giáo viên tự nhập nội dung', desc: 'Dựa trên các trường nhập liệu bên dưới' },
+                  { mode: 'only_document' as const, label: 'Chỉ sử dụng tài liệu đã cung cấp', desc: 'Không tự bổ sung kiến thức ngoài tài liệu' },
+                  { mode: 'document_and_curriculum' as const, label: 'Tài liệu + Kiến thức phổ thông', desc: 'Ưu tiên tài liệu, bổ sung kiến thức chuẩn GDPT' },
+                  { mode: 'teacher_input' as const, label: 'Giáo viên tự nhập nội dung', desc: 'Dựa trên các trường nhập liệu bên dưới' },
                 ].map((item) => {
-                  const currentMode = formData.referenceDoc?.mode || 'doc_and_curriculum';
+                  const currentMode = formData.referenceDoc?.mode || 'document_and_curriculum';
                   const isChecked = currentMode === item.mode;
                   return (
                     <label
                       key={item.mode}
-                      onClick={() => handleChange('referenceDoc', { ...(formData.referenceDoc || {}), mode: item.mode })}
+                      onClick={() =>
+                        handleChange('referenceDoc', {
+                          text: formData.referenceDoc?.text || '',
+                          ...(formData.referenceDoc || {}),
+                          mode: item.mode,
+                        })
+                      }
                       className={`p-3 rounded-xl border text-left cursor-pointer transition-all flex flex-col justify-between ${
                         isChecked
                           ? 'border-indigo-600 bg-white dark:bg-slate-900 shadow-xs ring-1 ring-indigo-300 dark:ring-indigo-800'
@@ -1492,7 +1517,16 @@ const ExamForm: React.FC<ExamFormProps> = ({
       <DocumentUploadModal
         isOpen={isUploadModalOpen}
         onClose={() => setIsUploadModalOpen(false)}
-        onApplyText={(text) => handleChange("knowledgeContent", text)}
+        onApplyText={(text) => {
+          setFormData((prev) => ({
+            ...prev,
+            knowledgeContent: text,
+            referenceDoc: {
+              ...(prev.referenceDoc || { mode: 'document_and_curriculum' }),
+              text,
+            },
+          }));
+        }}
         targetFieldTitle="Nội dung kiến thức"
       />
     </form>

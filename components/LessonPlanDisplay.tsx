@@ -22,8 +22,8 @@ interface LessonPlanDisplayProps {
 // Convert markdown text + tables into professional HTML for Word export (.doc)
 const convertLessonPlanToWordHtml = (content: string, formData: LessonPlanFormData): string => {
   if (!content) return '';
-  const wordSafeContent = renderMathForWordExport(content);
-  if (isHtmlContent(wordSafeContent)) {
+  if (isHtmlContent(content)) {
+    const wordSafeHtml = renderMathForWordExport(content);
     return `
       <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
       <head>
@@ -38,11 +38,12 @@ const convertLessonPlanToWordHtml = (content: string, formData: LessonPlanFormDa
         </style>
       </head>
       <body>
-        ${wordSafeContent}
+        ${wordSafeHtml}
       </body>
       </html>
     `;
   }
+  const wordSafeContent = renderMathForWordExport(content);
 
   const lines = wordSafeContent.split('\n');
   let html = '';
@@ -469,9 +470,22 @@ const LessonPlanDisplay: React.FC<LessonPlanDisplayProps> = ({
         docContext: `Kế hoạch bài dạy môn ${formData.subject} ${formData.grade} – ${formData.lessonName}`,
       });
       if (rewritten) {
-        const next = editedContent.includes(selectedText)
-          ? editedContent.replace(selectedText, rewritten)
-          : `${editedContent}\n\n---\n${rewritten}`;
+        let next: string;
+        if (editedContent.includes(selectedText)) {
+          next = editedContent.replace(selectedText, rewritten);
+        } else {
+          const firstLine = selectedText.split('\n')[0].trim().slice(0, 40);
+          const lines = editedContent.split('\n');
+          const matchIdx = firstLine
+            ? lines.findIndex((l) => l.replace(/[*_`#]/g, '').includes(firstLine))
+            : -1;
+          if (matchIdx !== -1) {
+            lines.splice(matchIdx, 1, rewritten);
+            next = lines.join('\n');
+          } else {
+            next = `${editedContent}\n\n---\n${rewritten}`;
+          }
+        }
         setEditedContent(next);
         setSelectedText('');
         setCustomAiPrompt('');
@@ -511,16 +525,19 @@ const LessonPlanDisplay: React.FC<LessonPlanDisplayProps> = ({
   };
 
   const handleExportDoc = () => {
-    const filename = `KHBD_${formData.subject.replace(/\s+/g, '_')}_${formData.grade.replace(/\s+/g, '_')}_${formData.lessonName.slice(0, 30).replace(/\s+/g, '_')}.doc`;
+    const clean = (s: string) => s.replace(/[\\/:*?"<>|\s]+/g, '_');
+    const filename = `KHBD_${clean(formData.subject)}_${clean(formData.grade)}_${clean(formData.lessonName).slice(0, 30)}.doc`;
     const sourceHTML = convertLessonPlanToWordHtml(editedContent, formData);
 
-    const source = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(sourceHTML);
+    const blob = new Blob(['\ufeff', sourceHTML], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     document.body.appendChild(link);
-    link.href = source;
+    link.href = url;
     link.download = filename;
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handlePrint = () => {

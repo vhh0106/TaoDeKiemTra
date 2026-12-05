@@ -256,6 +256,13 @@ const UserGuideModal: React.FC<{ isOpen: boolean; onClose: () => void; onOpenFee
   onClose,
   onOpenFeedback,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const examSteps = [
@@ -271,12 +278,6 @@ const UserGuideModal: React.FC<{ isOpen: boolean; onClose: () => void; onOpenFee
     { title: "4. 4 Hoạt động dạy học chuẩn", description: "Soạn thảo chi tiết 4 hoạt động: Mở đầu/Khởi động, Hình thành kiến thức mới, Luyện tập/Thực hành, Vận dụng/Trải nghiệm (rõ mục tiêu, nội dung, sản phẩm, tổ chức thực hiện GV & HS)." },
     { title: "5. Trình soạn thảo Rich Text & Xuất Slide / Word", description: "Tích hợp sẵn Trình soạn thảo trực quan (Rich Text Editor) cho phép thầy/cô chỉnh sửa, định dạng lại giáo án, thêm bảng hoạt động trước khi xuất Word (.docx), In hoặc chuyển hóa thành Slide bài giảng PowerPoint." }
   ];
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   return (
     <div

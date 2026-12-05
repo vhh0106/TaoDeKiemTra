@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileCheck2,
   BarChart3,
@@ -133,10 +133,29 @@ const AssessmentAnalyticsHub: React.FC<AssessmentAnalyticsHubProps> = ({
   const [analysisReport, setAnalysisReport] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-  const levelOptions =
-    rcLevel === 'Tiểu học'
-      ? ['Hoàn thành tốt', 'Hoàn thành', 'Chưa hoàn thành']
-      : ['Giỏi (Tốt)', 'Khá', 'Đạt', 'Chưa đạt'];
+  const levelOptions = useMemo(
+    () =>
+      rcLevel === 'Tiểu học'
+        ? ['Hoàn thành tốt', 'Hoàn thành', 'Chưa hoàn thành']
+        : ['Giỏi (Tốt)', 'Khá', 'Đạt', 'Chưa đạt'],
+    [rcLevel]
+  );
+
+  useEffect(() => {
+    setStudents((prev) =>
+      prev.map((s) => {
+        if (levelOptions.includes(s.level)) return s;
+        if (rcLevel === 'Tiểu học') {
+          if (s.level.includes('Giỏi') || s.level.includes('Tốt')) return { ...s, level: 'Hoàn thành tốt' };
+          if (s.level.includes('Chưa')) return { ...s, level: 'Chưa hoàn thành' };
+          return { ...s, level: 'Hoàn thành' };
+        }
+        if (s.level === 'Hoàn thành tốt') return { ...s, level: 'Giỏi (Tốt)' };
+        if (s.level === 'Chưa hoàn thành') return { ...s, level: 'Chưa đạt' };
+        return { ...s, level: 'Đạt' };
+      })
+    );
+  }, [rcLevel, levelOptions]);
 
   const handleUploadStudentsExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -206,8 +225,20 @@ const AssessmentAnalyticsHub: React.FC<AssessmentAnalyticsHubProps> = ({
       const lines: string[] = [];
       rows.forEach((row, idx) => {
         if (idx === 0 && /tên|họ|điểm|stt/i.test(row.join(' '))) return;
-        const scoreCell = row.find((cell) => /^\d+(?:[.,]\d+)?$/.test(cell) && parseFloat(cell.replace(',', '.')) <= 10);
-        const nameCell = row.find((cell) => cell !== scoreCell && !/^\d+$/.test(cell) && cell.length > 1);
+        const startCol = row.length >= 3 && /^\d+$/.test(row[0]) ? 1 : 0;
+        const candidateCells = row.slice(startCol);
+        let scoreCell: string | undefined;
+        for (let i = candidateCells.length - 1; i >= 0; i--) {
+          const cell = candidateCells[i];
+          if (/^\d+(?:[.,]\d+)?$/.test(cell)) {
+            const num = parseFloat(cell.replace(',', '.'));
+            if (num >= 0 && num <= 10) {
+              scoreCell = cell;
+              break;
+            }
+          }
+        }
+        const nameCell = candidateCells.find((cell) => cell !== scoreCell && !/^\d+(?:[.,]\d+)?$/.test(cell) && cell.length > 1);
         if (scoreCell !== undefined) {
           lines.push(`${nameCell || `Học sinh ${idx + 1}`} - ${scoreCell.replace(',', '.')}`);
         }

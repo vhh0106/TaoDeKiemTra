@@ -24,6 +24,14 @@ export function getQuestionBank(): BankQuestionItem[] {
   }
 }
 
+function persistQuestionBank(items: BankQuestionItem[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  } catch (err) {
+    console.warn('Could not persist question bank to localStorage:', err);
+  }
+}
+
 export function saveQuestionToBank(question: QuestionItem, schoolLevel = 'THCS'): BankQuestionItem {
   const bank = getQuestionBank();
   const newItem: BankQuestionItem = {
@@ -33,7 +41,7 @@ export function saveQuestionToBank(question: QuestionItem, schoolLevel = 'THCS')
     createdAt: new Date().toLocaleDateString('vi-VN'),
   };
   const updated = [newItem, ...bank];
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  persistQuestionBank(updated);
   return newItem;
 }
 
@@ -46,20 +54,20 @@ export function saveMultipleQuestionsToBank(questions: QuestionItem[], schoolLev
     createdAt: new Date().toLocaleDateString('vi-VN'),
   }));
   const updated = [...newItems, ...bank];
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  persistQuestionBank(updated);
   return newItems.length;
 }
 
 export function updateQuestionInBank(item: BankQuestionItem): void {
   const bank = getQuestionBank();
   const updated = bank.map((q) => (q.bankId === item.bankId ? item : q));
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  persistQuestionBank(updated);
 }
 
 export function deleteQuestionFromBank(bankId: string): void {
   const bank = getQuestionBank();
   const updated = bank.filter((q) => q.bankId !== bankId);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  persistQuestionBank(updated);
 }
 
 export function cloneQuestionInBank(bankId: string): BankQuestionItem | null {
@@ -73,7 +81,7 @@ export function cloneQuestionInBank(bankId: string): BankQuestionItem | null {
     createdAt: new Date().toLocaleDateString('vi-VN'),
   };
   const updated = [cloned, ...bank];
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  persistQuestionBank(updated);
   return cloned;
 }
 

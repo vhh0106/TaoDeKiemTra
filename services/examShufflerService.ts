@@ -60,8 +60,8 @@ export function parseExamQuestions(rawExamText: string, rawAnswerKeyText: string
       .replace(/<[^>]+>/g, '');
   };
 
-  const examText = stripHtml(rawExamText);
-  const answerKeyText = stripHtml(rawAnswerKeyText);
+  const examText = stripHtml(rawExamText).replace(/\*\*/g, '');
+  const answerKeyText = stripHtml(rawAnswerKeyText).replace(/\*\*/g, '');
 
   const mcQuestions: MultipleChoiceQuestion[] = [];
   let essayPart = '';
@@ -77,7 +77,7 @@ export function parseExamQuestions(rawExamText: string, rawAnswerKeyText: string
   const answerLines = answerKeyText.split('\n');
   for (const line of answerLines) {
     // Khớp mẫu "1. A" hoặc "Câu 1: A" hoặc "| 1 | A |"
-    const match = line.match(/(?:câu\s*)?(\d+)[:.\s|]+([A-D])/i);
+    const match = line.match(/(?:câu\s*)?(\d+)[:.\s|]+([A-D])\b/i);
     if (match) {
       const qNum = parseInt(match[1], 10);
       const ans = match[2].toUpperCase();
@@ -88,7 +88,7 @@ export function parseExamQuestions(rawExamText: string, rawAnswerKeyText: string
   }
 
   // Tách từng câu hỏi trong đề thi
-  const rawQuestions = examText.split(/(?=(?:câu\s*\d+[:.]))/gi);
+  const rawQuestions = examText.split(/(?=(?:^|\n)\s*(?:câu\s*\d+[:.]))/gi);
 
   let qIndex = 1;
   for (const raw of rawQuestions) {
@@ -98,15 +98,15 @@ export function parseExamQuestions(rawExamText: string, rawAnswerKeyText: string
     const currentNum = parseInt(headerMatch[1], 10);
     const body = headerMatch[2];
 
-    // Kiểm tra xem có chứa các phương án A, B, C, D không
-    const optAMatch = body.match(/A[\.\)]\s*([\s\S]*?)(?=B[\.\)]|$)/i);
-    const optBMatch = body.match(/B[\.\)]\s*([\s\S]*?)(?=C[\.\)]|$)/i);
-    const optCMatch = body.match(/C[\.\)]\s*([\s\S]*?)(?=D[\.\)]|$)/i);
-    const optDMatch = body.match(/D[\.\)]\s*([\s\S]*?)(?=(?:câu\s*\d+|$))/i);
+    // Kiểm tra xem có chứa các phương án A, B, C, D (hoa, có ranh giới đầu dòng/khoảng trắng để không cắt nhầm chữ tiếng Việt)
+    const optAMatch = body.match(/(?:^|\s)A[.)]\s*([\s\S]*?)(?=(?:^|\s)B[.)]|$)/);
+    const optBMatch = body.match(/(?:^|\s)B[.)]\s*([\s\S]*?)(?=(?:^|\s)C[.)]|$)/);
+    const optCMatch = body.match(/(?:^|\s)C[.)]\s*([\s\S]*?)(?=(?:^|\s)D[.)]|$)/);
+    const optDMatch = body.match(/(?:^|\s)D[.)]\s*([\s\S]*?)(?=(?:^|\n)\s*(?:câu\s*\d+|Câu\s*\d+|CÂU\s*\d+)|$)/);
 
     if (optAMatch && optBMatch) {
       // Đây là câu trắc nghiệm
-      const statement = body.split(/[A-D][\.\)]/)[0].trim();
+      const statement = body.split(/(?:^|\s)A[.)]/)[0].trim();
       const correctAns = correctMap.get(currentNum) || 'A';
 
       const options = [

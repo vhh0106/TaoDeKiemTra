@@ -29,7 +29,8 @@ const WorksheetRubricModal: React.FC<WorksheetRubricModalProps> = ({
     const prefix = isEnglish
       ? (activeTab === 'worksheet' ? 'Student_Worksheet' : 'Evaluation_Rubric')
       : (activeTab === 'worksheet' ? 'Phieu_Hoc_Tap' : 'Bang_Rubric_Danh_Gia');
-    a.download = `${prefix}_${formData.lessonName.slice(0, 30)}.docx`;
+    const safeLesson = formData.lessonName.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 35);
+    a.download = `${prefix}_${safeLesson}.doc`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

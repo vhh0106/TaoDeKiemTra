@@ -209,8 +209,8 @@ export function extractQuestionsFromExam(
       .replace(/<[^>]+>/g, '');
   };
 
-  const plainExam = stripHtml(examText);
-  const plainAnswer = stripHtml(answerKeyText || '');
+  const plainExam = stripHtml(examText).replace(/\*\*/g, '');
+  const plainAnswer = stripHtml(answerKeyText || '').replace(/\*\*/g, '');
 
   // Trích xuất bản đồ đáp án
   const answerMap = new Map<number, { ans: string; expl: string }>();

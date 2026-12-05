@@ -97,8 +97,21 @@ const CloudLibraryHub: React.FC<CloudLibraryHubProps> = ({
       setLibraryItems(items);
       setQuestions(qs);
     } catch (err) {
-      const raw = err instanceof Error ? err.message : 'Không tải được dữ liệu đám mây.';
-      setErrorMsg(raw.includes('permission') ? 'Chưa đủ quyền truy cập dữ liệu. Vui lòng đăng nhập lại bằng Google.' : raw);
+      let raw = err instanceof Error ? err.message : 'Không tải được dữ liệu đám mây.';
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.error === 'string') {
+          raw = parsed.error;
+        }
+      } catch {}
+      const lower = raw.toLowerCase();
+      if (lower.includes('permission') || lower.includes('insufficient')) {
+        setErrorMsg('Chưa đủ quyền truy cập dữ liệu. Vui lòng đăng nhập lại bằng Google.');
+      } else if (lower.includes('index')) {
+        setErrorMsg('Cơ sở dữ liệu đám mây đang cập nhật chỉ mục tìm kiếm. Vui lòng thử lại sau vài phút.');
+      } else {
+        setErrorMsg(raw);
+      }
     } finally {
       setLoading(false);
     }
@@ -689,7 +702,7 @@ const CloudLibraryHub: React.FC<CloudLibraryHubProps> = ({
                         {q.options.map((opt, idx) => (
                           <div key={idx} className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700">
                             <span className="font-bold mr-1">{String.fromCharCode(65 + idx)}.</span>
-                            {opt}
+                            {opt.replace(/^[A-D][.)]\s*/i, '')}
                           </div>
                         ))}
                       </div>

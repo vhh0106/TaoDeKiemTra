@@ -122,12 +122,26 @@ const SAMPLE_QUESTIONS: ClassroomQuizQuestion[] = [
 
 const WHEEL_COLORS = ['#4f46e5', '#0d9488', '#d97706', '#dc2626', '#2563eb', '#059669', '#7c3aed', '#ea580c'];
 
+let sharedAudioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new AudioCtx();
+  }
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+}
+
 function playTone(type: 'correct' | 'wrong' | 'spin' | 'win', muted: boolean) {
   if (muted || typeof window === 'undefined') return;
   try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getAudioContext();
+    if (!ctx) return;
     const now = ctx.currentTime;
 
     const beep = (freq: number, startOffset: number, dur: number, oscType: OscillatorType = 'sine') => {
@@ -184,6 +198,20 @@ const ClassroomGameStudio: React.FC<ClassroomGameStudioProps> = ({
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
+  const spinTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      if (spinTimerRef.current !== null) {
+        window.clearTimeout(spinTimerRef.current);
+      }
+    };
+  }, []);
 
   // Teams
   const [teams, setTeams] = useState([
@@ -360,7 +388,11 @@ const ClassroomGameStudio: React.FC<ClassroomGameStudioProps> = ({
     const nextAngle = wheelAngle + extraTurns;
     setWheelAngle(nextAngle);
 
-    window.setTimeout(() => {
+    if (spinTimerRef.current !== null) {
+      window.clearTimeout(spinTimerRef.current);
+    }
+    spinTimerRef.current = window.setTimeout(() => {
+      spinTimerRef.current = null;
       const normalized = ((360 - (nextAngle % 360)) + 360) % 360;
       const sliceDeg = 360 / wheelItems.length;
       const winnerIdx = Math.floor(normalized / sliceDeg) % wheelItems.length;

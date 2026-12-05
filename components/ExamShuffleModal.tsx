@@ -30,14 +30,15 @@ const ExamShuffleModal: React.FC<ExamShuffleModalProps> = ({
 
   const currentCodeData = shuffleResult.codes.find((c) => c.code === activeTab);
 
-  // Xuất file Word (.docx) chứa 4 mã đề và ma trận đáp án
+  // Xuất file Word (.doc) chứa 4 mã đề và ma trận đáp án
   const handleDownloadWord = () => {
     const html = generateShuffledWordDoc(shuffleResult, schoolName, subject);
     const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Bo_4_Ma_De_${subject.replace(/\s+/g, '_')}.docx`;
+    const safeSubject = subject.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40);
+    a.download = `Bo_4_Ma_De_${safeSubject}.doc`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

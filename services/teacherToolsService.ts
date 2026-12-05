@@ -149,11 +149,12 @@ export function exportMarkdownToWordDoc(markdown: string, filename: string, docT
   }
   if (inTable) flushTable();
 
+  const safeTitle = docTitle.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const fullHtml = `
     <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
     <head>
       <meta charset='utf-8'>
-      <title>${docTitle}</title>
+      <title>${safeTitle}</title>
       <style>
         @page { size: A4; margin: 2cm 2cm 2cm 2.5cm; }
         body { font-family: 'Times New Roman', serif; font-size: 12.5pt; line-height: 1.45; color: #000; }
@@ -336,7 +337,7 @@ export function extractMcqQuestionsFromExamText(examText: string, answerText = '
     const body = headerMatch[2].trim();
 
     const optMatch = body.match(
-      /([\s\S]*?)\bA[.)]\s*([\s\S]*?)\bB[.)]\s*([\s\S]*?)\bC[.)]\s*([\s\S]*?)\bD[.)]\s*([\s\S]*?)(?:\n\s*(?:Đáp án|Answer|Hướng dẫn|Giải thích)|$)/i
+      /([\s\S]*?)(?:^|\s)A[.)]\s*([\s\S]*?)(?:^|\s)B[.)]\s*([\s\S]*?)(?:^|\s)C[.)]\s*([\s\S]*?)(?:^|\s)D[.)]\s*([\s\S]*?)(?:\n\s*(?:Đáp án|ĐÁP ÁN|Answer|ANSWER|Hướng dẫn|Giải thích)|$)/
     );
     if (!optMatch) continue;
 

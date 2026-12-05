@@ -94,7 +94,12 @@ export function isStaticHostingEnvironment(): boolean {
   if (getConfiguredApiBase()) return false;
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname.toLowerCase();
-  return host.endsWith('.github.io') || host === 'github.io';
+  return (
+    host.endsWith('.github.io') ||
+    host === 'github.io' ||
+    host.endsWith('.web.app') ||
+    host.endsWith('.firebaseapp.com')
+  );
 }
 
 export async function postAiStream(

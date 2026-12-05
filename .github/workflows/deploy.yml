@@ -17,17 +17,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Build Production Bundle
-        run: npm run build
+      - name: Type-check & Build Production Bundle
+        run: npm run lint && npm run build
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || secrets.VITE_GEMINI_API_KEY }}
           VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY || secrets.GEMINI_API_KEY }}
@@ -58,16 +58,16 @@ jobs:
             echo "⚠️ Chưa có Secret FIREBASE_SERVICE_ACCOUNT trong GitHub Repo Settings -> Secrets -> Actions. Bỏ qua bước deploy Firebase Hosting."
           fi
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         if: steps.check_secret.outputs.enabled == 'true'
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install Dependencies
         if: steps.check_secret.outputs.enabled == 'true'
-        run: npm install
+        run: npm ci
 
       - name: Build Production Bundle
         if: steps.check_secret.outputs.enabled == 'true'

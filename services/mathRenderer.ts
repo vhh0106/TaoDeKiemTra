@@ -120,20 +120,26 @@ export function renderMathInHtml(rawText: string): string {
   if (!rawText) return '';
 
   let processed = rawText;
+  const placeholders: string[] = [];
+  const stash = (html: string): string => {
+    const idx = placeholders.length;
+    placeholders.push(html);
+    return `\u0000KATEX_PLACEHOLDER_${idx}\u0000`;
+  };
 
   // 1. Process block math $$ ... $$
   processed = processed.replace(/\$\$([\s\S]+?)\$\$/g, (_match, formula) => {
-    return `<div class="katex-block-wrapper my-2 py-1 text-center overflow-x-auto">${renderLatexFormula(formula, true)}</div>`;
+    return stash(`<div class="katex-block-wrapper my-2 py-1 text-center overflow-x-auto">${renderLatexFormula(formula, true)}</div>`);
   });
 
   // 2. Process block math \[ ... \]
   processed = processed.replace(/\\\[([\s\S]+?)\\\]/g, (_match, formula) => {
-    return `<div class="katex-block-wrapper my-2 py-1 text-center overflow-x-auto">${renderLatexFormula(formula, true)}</div>`;
+    return stash(`<div class="katex-block-wrapper my-2 py-1 text-center overflow-x-auto">${renderLatexFormula(formula, true)}</div>`);
   });
 
   // 3. Process inline math \( ... \)
   processed = processed.replace(/\\\(([\s\S]+?)\\\)/g, (_match, formula) => {
-    return `<span class="katex-inline-wrapper mx-0.5 inline-block align-middle">${renderLatexFormula(formula, false)}</span>`;
+    return stash(`<span class="katex-inline-wrapper mx-0.5 inline-block align-middle">${renderLatexFormula(formula, false)}</span>`);
   });
 
   // 4. Process inline math $ ... $ (avoid matching single dollar signs with currency like $50 or $ 50)
@@ -143,18 +149,23 @@ export function renderMathInHtml(rawText: string): string {
     if (!trimmed || /^\d+(\s*USD|\s*VND|\s*dollars?|\s*đồng)?$/i.test(trimmed)) {
       return `${prefix}$${formula}$`;
     }
-    return `${prefix}<span class="katex-inline-wrapper mx-0.5 inline-block align-middle">${renderLatexFormula(trimmed, false)}</span>`;
+    return `${prefix}${stash(`<span class="katex-inline-wrapper mx-0.5 inline-block align-middle">${renderLatexFormula(trimmed, false)}</span>`)}`;
   });
 
   // 5. Catch standalone common LaTeX fraction commands that AI sometimes writes without $ delimiter
   processed = processed.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, (match) => {
-    return `<span class="katex-inline-wrapper mx-0.5 inline-block align-middle">${renderLatexFormula(match, false)}</span>`;
+    return stash(`<span class="katex-inline-wrapper mx-0.5 inline-block align-middle">${renderLatexFormula(match, false)}</span>`);
   });
 
   // 6. Catch standalone square root without $ delimiter
   processed = processed.replace(/\\sqrt\{([^{}]+)\}/g, (match) => {
-    return `<span class="katex-inline-wrapper mx-0.5 inline-block align-middle">${renderLatexFormula(match, false)}</span>`;
+    return stash(`<span class="katex-inline-wrapper mx-0.5 inline-block align-middle">${renderLatexFormula(match, false)}</span>`);
   });
+
+  // Restore all rendered KaTeX blocks without double-processing their MathML annotations
+  if (placeholders.length > 0) {
+    processed = processed.replace(/\u0000KATEX_PLACEHOLDER_(\d+)\u0000/g, (_m, i) => placeholders[Number(i)] || '');
+  }
 
   return processed;
 }

@@ -73,11 +73,19 @@ const TeachingSlidesModal: React.FC<TeachingSlidesModalProps> = ({
     }
   }, [formData, lessonPlanContent]);
 
+  // Reset cached slides when lesson plan content changes
   useEffect(() => {
-    if (isOpen && !slideData && !isLoading) {
+    setSlideData(null);
+    setError(null);
+    setCurrentIndex(0);
+    setRevealedQuizAnswer(false);
+  }, [lessonPlanContent]);
+
+  useEffect(() => {
+    if (isOpen && !slideData && !isLoading && !error) {
       fetchSlides();
     }
-  }, [isOpen, slideData, isLoading, fetchSlides]);
+  }, [isOpen, slideData, isLoading, error, fetchSlides]);
 
   // Keyboard navigation for presentation mode
   useEffect(() => {

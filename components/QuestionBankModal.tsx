@@ -341,8 +341,10 @@ const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                   {isMcq && q.options && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pl-2 text-xs">
                       {q.options.map((opt, oIdx) => {
-                        const optLetter = opt.trim().charAt(0).toUpperCase();
-                        const isCorrect = q.correctAnswer?.toUpperCase().includes(optLetter);
+                        const optMatch = opt.trim().match(/^([A-D])[.)\s]/i);
+                        const optLetter = optMatch ? optMatch[1].toUpperCase() : String.fromCharCode(65 + oIdx);
+                        const ansMatch = (q.correctAnswer || '').trim().toUpperCase().match(/^(?:ĐÁP\s*ÁN\s*[:.]?\s*)?([A-D])\b/);
+                        const isCorrect = Boolean(ansMatch && ansMatch[1] === optLetter);
                         return (
                           <div
                             key={oIdx}

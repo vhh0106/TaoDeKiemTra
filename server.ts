@@ -34,7 +34,10 @@ const ai = new GoogleGenAI({
   },
 });
 
-const GEMINI_MODEL = 'gemini-4-hydrogen';
+const CANDIDATE_MODELS: Array<{ name: string; useThinkingLevel: boolean }> = [
+  { name: 'gemini-4-hydrogen', useThinkingLevel: true },
+  { name: 'gemini-2.5-flash', useThinkingLevel: false },
+];
 
 /* ---------------------- Global Stats Counter ---------------------- */
 const ABACUS_NAMESPACE = 'vhh0106_taodekiemtra';
@@ -216,67 +219,86 @@ async function streamGeminiNdjson(
   try {
     let lastError: any = null;
 
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      let emittedChars = 0;
-      try {
-        console.log(`[Gemini] Streaming ${GEMINI_MODEL} (${options.contextLabel}, attempt ${attempt}/2)...`);
-        const config: {
-          systemInstruction: string;
-          responseMimeType?: string;
-          thinkingConfig?: { thinkingLevel: ThinkingLevel };
-        } = {
-          systemInstruction: options.systemInstruction,
-          thinkingConfig: {
-            thinkingLevel: options.thinkingLevel ?? ThinkingLevel.LOW,
-          },
-        };
-        if (options.responseMimeType) {
-          config.responseMimeType = options.responseMimeType;
-        }
-
-        const stream = await ai.models.generateContentStream({
-          model: GEMINI_MODEL,
-          contents: options.contents,
-          config,
-        });
-
-        for await (const chunk of stream) {
-          if (clientClosed) return;
-          const piece = chunk.text || '';
-          if (piece) {
-            emittedChars += piece.length;
-            writeLine({ type: 'chunk', text: piece });
+    for (const modelSpec of CANDIDATE_MODELS) {
+      let shouldFallbackModel = false;
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        let emittedChars = 0;
+        try {
+          console.log(`[Gemini] Streaming ${modelSpec.name} (${options.contextLabel}, attempt ${attempt}/2)...`);
+          const config: {
+            systemInstruction: string;
+            responseMimeType?: string;
+            thinkingConfig?: { thinkingLevel: ThinkingLevel };
+          } = {
+            systemInstruction: options.systemInstruction,
+          };
+          if (modelSpec.useThinkingLevel) {
+            config.thinkingConfig = {
+              thinkingLevel: options.thinkingLevel ?? ThinkingLevel.LOW,
+            };
           }
+          if (options.responseMimeType) {
+            config.responseMimeType = options.responseMimeType;
+          }
+
+          const stream = await ai.models.generateContentStream({
+            model: modelSpec.name,
+            contents: options.contents,
+            config,
+          });
+
+          for await (const chunk of stream) {
+            if (clientClosed) return;
+            const piece = chunk.text || '';
+            if (piece) {
+              emittedChars += piece.length;
+              writeLine({ type: 'chunk', text: piece });
+            }
+          }
+
+          if (emittedChars > 0) {
+            console.log(`[Gemini] Completed ${modelSpec.name} (${options.contextLabel}, ${emittedChars} chars)`);
+            writeLine({ type: 'done' });
+            return;
+          }
+
+          throw new Error('Mô hình AI trả về kết quả rỗng.');
+        } catch (err: any) {
+          lastError = err;
+          const errMsg = String(err?.message || err || '');
+          const lowerErr = errMsg.toLowerCase();
+          console.warn(`[Gemini] Stream ${modelSpec.name} attempt ${attempt} failed: ${errMsg}`);
+
+          const isModelUnavailable =
+            lowerErr.includes('404') ||
+            lowerErr.includes('not found') ||
+            lowerErr.includes('not supported') ||
+            lowerErr.includes('unknown model') ||
+            lowerErr.includes('thinkinglevel');
+
+          if (isModelUnavailable && emittedChars === 0) {
+            shouldFallbackModel = true;
+            break;
+          }
+
+          const isTransient =
+            errMsg.includes('503') ||
+            errMsg.includes('UNAVAILABLE') ||
+            errMsg.includes('high demand') ||
+            errMsg.includes('temporarily') ||
+            errMsg.includes('429') ||
+            errMsg.includes('RESOURCE_EXHAUSTED') ||
+            errMsg.includes('Overloaded');
+
+          if (isTransient && emittedChars === 0 && attempt < 2 && !clientClosed) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            continue;
+          }
+
+          break;
         }
-
-        if (emittedChars > 0) {
-          console.log(`[Gemini] Completed ${GEMINI_MODEL} (${options.contextLabel}, ${emittedChars} chars)`);
-          writeLine({ type: 'done' });
-          return;
-        }
-
-        throw new Error('Mô hình AI trả về kết quả rỗng.');
-      } catch (err: any) {
-        lastError = err;
-        const errMsg = String(err?.message || err || '');
-        console.warn(`[Gemini] Stream ${GEMINI_MODEL} attempt ${attempt} failed: ${errMsg}`);
-
-        const isTransient =
-          errMsg.includes('503') ||
-          errMsg.includes('UNAVAILABLE') ||
-          errMsg.includes('high demand') ||
-          errMsg.includes('temporarily') ||
-          errMsg.includes('429') ||
-          errMsg.includes('RESOURCE_EXHAUSTED') ||
-          errMsg.includes('Overloaded');
-
-        if (isTransient && emittedChars === 0 && attempt < 2 && !clientClosed) {
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-          continue;
-        }
-
-        break;
       }
+      if (!shouldFallbackModel) break;
     }
 
     const friendlyMsg = formatGeminiErrorMessage(lastError, options.contextLabel);

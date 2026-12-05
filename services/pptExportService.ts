@@ -14,7 +14,7 @@ export async function exportTeachingSlidesToPowerPoint(
   themeName: PresentationTheme = 'mint'
 ): Promise<void> {
   const pptx = new PptxGenJS();
-  pptx.layout = 'LAYOUT_16x9';
+  pptx.layout = 'LAYOUT_WIDE';
   pptx.author = 'EduAI - Trợ Lý Giáo Dục AI';
   pptx.title = slideData.lessonTitle;
 

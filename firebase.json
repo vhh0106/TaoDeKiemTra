@@ -1,7 +1,8 @@
 {
   "firestore": {
     "database": "ai-studio-taodekiemtra-a5591d99-a5a8-431a-82fa-f0d2d7d3b514",
-    "rules": "firestore.rules"
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
   },
   "hosting": {
     "public": "dist",
