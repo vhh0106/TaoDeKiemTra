@@ -3,6 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        window.addEventListener(
+          'error',
+          function (event) {
+            var src = (event && event.filename) || '';
+            var msg = (event && event.message) || '';
+            if (
+              src.indexOf('chrome-extension://') === 0 &&
+              msg.indexOf('Cannot set property fetch') !== -1
+            ) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+      })();
+    </script>
     <title>EduAI - Trợ Lý Giáo Dục AI</title>
     <meta name="description" content="Nền tảng hỗ trợ giáo dục AI toàn diện: Tạo đề kiểm tra chuẩn CV7991 & TT27, Soạn Kế hoạch bài dạy chuẩn CV2345/CV5512 tích hợp Khung năng lực số TT02/2025 & Giáo dục AI QĐ 2422/QĐ-BGDĐT." />
     <meta property="og:title" content="EduAI - Trợ Lý Giáo Dục AI" />
@@ -76,7 +95,7 @@
         animation: fadeIn 0.2s ease-out forwards;
       }
     </style>
-    <script type="module" crossorigin src="./assets/index-Dm4zZq2E.js"></script>
+    <script type="module" crossorigin src="./assets/index-BJGNuBi9.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-D8tU9n8W.css">
   </head>
   <body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-200">
